@@ -210,3 +210,76 @@ button { font-family: inherit; touch-action: manipulation; }
 /* 共通部品 fc-ios-controller の配色をネオン用に上書き */
 :root { --fc-shell: #0b1022; --fc-shell-lo: #070a18; --fc-shell-line: #22d3ee; }
 #pause .card { text-align: center; }
+
+/* ---------- モード選択 ---------- */
+.mtabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 8px; }
+.mtabs button { border: 1px solid rgba(148,163,184,.4); background: rgba(15,23,42,.8); color: #e2e8f0; border-radius: 12px; padding: 10px 4px; font-size: 16px; font-weight: 900; }
+.mtabs button small { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; margin-top: 3px; }
+.mtabs button.on { border-color: #22d3ee; box-shadow: 0 0 0 2px #22d3ee, 0 0 16px rgba(34,211,238,.5); background: rgba(8,51,68,.85); }
+.mpanel { display: none; text-align: left; } .mpanel.on { display: block; }
+.lvrow { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-weight: 800; font-size: 14px; }
+.lvrow span { width: 84px; } .lvrow input { flex: 1; accent-color: #a855f7; } .lvrow b { width: 150px; text-align: right; color: #fde68a; font-size: 13px; }
+.enc { display: flex; gap: 10px; margin: 10px 0; }
+.enc > div { flex: 1; border-radius: 14px; padding: 10px 6px; border: 2px solid var(--pc); background: linear-gradient(160deg, rgba(2,6,23,.9), color-mix(in srgb, var(--pc) 30%, transparent)); box-shadow: 0 0 18px color-mix(in srgb, var(--pc) 60%, transparent); animation: encIn .5s cubic-bezier(.34,1.56,.64,1) both; }
+.enc img { width: 96px; height: 96px; border-radius: 12px; }
+.enc .n { font-weight: 900; font-size: 17px; color: #fff; } .enc .r { font-size: 12px; color: #cbd5e1; } .enc .l { font-size: 13px; font-weight: 800; color: #f8fafc; margin-top: 4px; }
+@keyframes encIn { from { transform: translateY(30px) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- ひよこ先生（下25%の帯の上段。牌は隠さない） ---------- */
+#tutor { position: absolute; left: 50%; transform: translateX(-50%); bottom: 126px; width: 840px; height: 48px; z-index: 7; display: none;
+  align-items: center; gap: 10px; padding: 0 14px; border-radius: 14px; background: linear-gradient(90deg, rgba(254,243,199,.97), rgba(253,230,138,.95));
+  box-shadow: 0 0 0 2px #f59e0b, 0 0 18px rgba(245,158,11,.45); color: #1f1300; }
+#tutor .pi { font-size: 30px; animation: bob 1.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-3px) rotate(4deg); } }
+#tutor .tx { font-size: 15px; font-weight: 800; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#tutor .tg { display: inline-block; margin-right: 8px; padding: 0 8px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 12px; }
+.mode-piyoko #tutor { display: flex; } .mode-piyoko #hint { display: none !important; }
+#hand .tile.h .poi { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); white-space: nowrap; z-index: 2; pointer-events: none;
+  font-size: 12px; font-weight: 900; color: #fff; background: #e11d48; border-radius: 999px; padding: 1px 6px; box-shadow: 0 0 8px #e11d48; }
+
+/* ---------- 魔物の派手なカットイン ---------- */
+#fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
+#mcut { --fx: #22d3ee; position: fixed; inset: 0; z-index: 41; pointer-events: none; overflow: hidden; }
+#mcut.hide { display: none; }
+#mcut-speed { position: absolute; inset: -60%; opacity: .5; animation: spin 5s linear infinite;
+  background: repeating-conic-gradient(from 0deg, var(--fx) 0deg 1.6deg, transparent 1.6deg 7deg);
+  -webkit-mask: radial-gradient(circle, transparent 18%, black 55%); mask: radial-gradient(circle, transparent 18%, black 55%); }
+@keyframes spin { to { transform: rotate(360deg); } }
+#mcut-flash { position: absolute; inset: 0; opacity: 0; }
+#mcut-flash.play { animation: fl2 .55s ease-out forwards; }
+@keyframes fl2 { 0% { opacity: .9; } 100% { opacity: 0; } }
+#mcut-wrap { position: absolute; left: -8%; right: -8%; top: 40%; height: 9rem; margin-top: -4.5rem; }
+#mcut.big #mcut-wrap { height: 11.5rem; margin-top: -5.75rem; }
+#mcut-band { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 16px;
+  background: linear-gradient(90deg, rgba(2,6,23,.92), color-mix(in srgb, var(--fx) 75%, #000) 50%, rgba(2,6,23,.92));
+  border-top: 4px solid #fff; border-bottom: 4px solid #fff; box-shadow: 0 0 40px var(--fx); transform: translateX(110%) skewY(-6deg); }
+#mcut-band.play { animation: band var(--dur,1.4s) cubic-bezier(.2,.9,.2,1) forwards; }
+@keyframes band { 0% { transform: translateX(110%) skewY(-6deg); } 14% { transform: translateX(0) skewY(-6deg); } 84% { transform: translateX(0) skewY(-6deg); opacity: 1; } 100% { transform: translateX(-110%) skewY(-6deg); opacity: 0; } }
+#mcut-av { width: 7.5rem; height: 7.5rem; border-radius: 16px; background-size: cover; background-position: center; box-shadow: 0 0 0 3px #fff, 0 0 24px var(--fx); }
+#mcut.big #mcut-av { width: 9.5rem; height: 9.5rem; }
+#mcut-av.play { animation: pop .55s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes pop { 0% { transform: scale(0) rotate(-30deg); } 60% { transform: scale(1.2) rotate(8deg); } 100% { transform: scale(1); } }
+#mcut-name { display: inline-block; font-size: 15px; font-weight: 900; color: #fff; background: rgba(2,6,23,.7); padding: 2px 10px; border-radius: 999px; }
+#mcut-act { font-size: 64px; font-weight: 900; color: #fff; line-height: 1.05; -webkit-text-stroke: 2px #0f172a; text-shadow: 0 0 18px var(--fx), 0 0 36px var(--fx), 0 5px 0 #0f172a; }
+#mcut.big #mcut-act { font-size: 84px; }
+#mcut-act.play { animation: slam .6s ease-out both; }
+@keyframes slam { 0% { transform: scale(3); opacity: 0; filter: blur(8px); } 30% { transform: scale(.9); opacity: 1; filter: none; } 45% { transform: scale(1.08); } 60%, 100% { transform: scale(1); } }
+#mcut-line { font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 3px #000; }
+@media (max-height: 500px) { #mcut-wrap { height: 6.5rem; margin-top: -3.25rem; } #mcut.big #mcut-wrap { height: 8rem; margin-top: -4rem; }
+  #mcut-av, #mcut.big #mcut-av { width: 5.5rem; height: 5.5rem; } #mcut-act { font-size: 44px; } #mcut.big #mcut-act { font-size: 56px; } #mcut-line { font-size: 14px; } }
+.shake-s { animation: shS .35s; } .shake-m { animation: shM .6s; } .shake-l { animation: shL .9s; }
+@keyframes shS { 25% { transform: translate(-4px,2px); } 50% { transform: translate(4px,-2px); } 75% { transform: translate(-2px,3px); } }
+@keyframes shM { 15% { transform: translate(-9px,4px); } 30% { transform: translate(8px,-6px); } 45% { transform: translate(-7px,7px); } 60% { transform: translate(6px,-3px); } 80% { transform: translate(-3px,2px); } }
+@keyframes shL { 10% { transform: translate(-16px,8px) rotate(-1deg); } 22% { transform: translate(15px,-10px) rotate(1deg); } 35% { transform: translate(-13px,12px); } 50% { transform: translate(11px,-8px); } 65% { transform: translate(-8px,6px); } 80% { transform: translate(5px,-3px); } }
+.piyoko-comment { margin-top: 10px; padding: 10px 14px; border-radius: 12px; background: #fef3c7; color: #3b2600; font-weight: 800; font-size: 14px; }
+/* スタート画面：開始ボタンは常に見える位置（下に固定） */
+#start .cbtns { position: sticky; bottom: -18px; margin: 10px -22px -18px; padding: 10px 22px 14px; background: linear-gradient(180deg, rgba(20,14,50,0), rgba(20,14,50,.98) 30%); }
+@media (max-height: 500px) {
+  #start .card { padding: 10px 18px; }
+  #start .logo { font-size: 30px; }
+  #start .mtabs { margin: 6px 0; } #start .mtabs button { padding: 6px 4px; font-size: 14px; }
+  #start .card p { font-size: 12.5px; line-height: 1.45; margin: 4px 0; }
+  #start .lvrow { margin: 2px 0; } #start .who img { max-height: 92px; width: auto; }
+  #start .cbtn { height: 46px; font-size: 16px; }
+  .enc img { width: 70px; height: 70px; } .enc .l { font-size: 12px; }
+}

@@ -231,6 +231,14 @@
       if (!r) continue;
       if (!best || r.base > best.base || (r.base === best.base && (r.han > best.han || (r.han === best.han && r.fu > best.fu)))) best = r;
     }
+    // ピヨピヨモードの救済：形はできているのに役がない時だけ「練習ラッキーアガリ」1翻30符
+    if (!best && ctx.lucky) {
+      const yaku = [{ name: '練習ラッキーアガリ', han: 1, lucky: true }];
+      if (dora) yaku.push({ name: 'ドラ', han: dora });
+      if (ura) yaku.push({ name: '裏ドラ', han: ura });
+      const han = 1 + dora + ura;
+      best = { yaku, yakuHan: 1, han, fu: 30, yakuman: 0, base: basePoints(han, 30, 0), label: rankLabel(han, 30, 0), lucky: true };
+    }
     return best;
 
     /* ---- 内部関数 ---- */

@@ -14,7 +14,7 @@ html = src('index.template.html')
 for key, val in [('/*__CSS__*/', src('style.css')),
                  ('/*__ASSETS__*/', 'window.NEON_ASSETS=' + json.dumps(assets) + ';'),
                  ('/*__RULES__*/', src('rules.js')), ('/*__GAME__*/', src('game.js')),
-                 ('/*__AI__*/', src('ai.js')), ('/*__UI__*/', src('ui.js'))]:
+                 ('/*__AI__*/', src('ai.js')), ('/*__MODES__*/', src('modes.js')), ('/*__UI__*/', src('ui.js'))]:
     assert key in html, key
     html = html.replace(key, val.replace('</script>', '<\\/script>'))
 os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)

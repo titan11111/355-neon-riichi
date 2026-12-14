@@ -34,6 +34,11 @@
       this.p = PERSONAS[persona];
       this.delay = opts.delay != null ? opts.delay : 0;
       this.mood = 'normal';
+      // レベル調整（Lv.1ほどランダムに捨て、ロンを見逃す。公開情報しか使わない点は同じ）
+      this.randomRate = opts.randomRate || 0;
+      this.missRon = opts.missRon || 0;
+      this.noCalls = !!opts.noCalls;
+      this.rand = opts.rand || Math.random;
       this.onSay = opts.onSay || (() => {});
       this.saidOnce = {};
     }
@@ -161,7 +166,7 @@
 
     async selfAction(view, opts) {
       await this.wait();
-      if (opts.canTsumo) { this.mood = 'smile'; return { type: 'tsumo' }; }
+      if (opts.canTsumo && !(this.missRon && this.rand() < this.missRon)) { this.mood = 'smile'; return { type: 'tsumo' }; }
       const riichiOpp = this.riichiOpponents(view).length > 0;
       const meldN = view.players[this.seat].melds.length;
       if (opts.ankan.length && !(this.persona === 'defense' && riichiOpp)) {
@@ -173,7 +178,11 @@
         if (R.shanten(c, meldN + 1) <= before) return { type: 'ankan', kind: k };
       }
       if (opts.kakan.length && !riichiOpp && this.persona === 'attack') return { type: 'kakan', kind: opts.kakan[0] };
-      const best = this.chooseDiscard(view, opts.discardable);
+      let best = this.chooseDiscard(view, opts.discardable);
+      if (this.randomRate && !view.players[this.seat].riichi && this.rand() < this.randomRate) {
+        const id = opts.discardable[Math.floor(this.rand() * opts.discardable.length)];
+        best = { id, k: kindOf(id) };
+      }
       if (opts.riichiDiscards.includes(best.id)) {
         let doRiichi = true;
         // 守備型は他家リーチ中は無理に追いかけない（ダマで回す）
@@ -185,7 +194,8 @@
 
     async reaction(view, opts) {
       await this.wait();
-      if (opts.ron) { this.mood = 'smile'; return { type: 'ron' }; }
+      if (opts.ron && !(this.missRon && this.rand() < this.missRon)) { this.mood = 'smile'; return { type: 'ron' }; }
+      if (this.noCalls) return { type: 'pass' };
       const k = kindOf(opts.tile);
       const riichiOpp = this.riichiOpponents(view).length > 0;
       const me = view.players[this.seat];

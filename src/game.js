@@ -22,8 +22,9 @@
   const sortIds = (a) => a.sort((x, y) => x - y);
 
   class Game {
-    constructor({ agents, seed, onEvent, dealer = 0 }) {
+    constructor({ agents, seed, onEvent, dealer = 0, luckySeats = [] }) {
       this.agents = agents;
+      this.luckySeats = luckySeats; // ピヨピヨモードで救済を受ける席
       this.rng = seed != null ? mulberry32(seed) : Math.random;
       this.onEvent = onEvent || (() => {});
       this.dealer = dealer;
@@ -162,6 +163,7 @@
         chiihou: isTsumo && firstDraw && seat !== this.dealer,
         doraIndicators: this.doraIndicatorKinds(),
         uraIndicators: this.uraIndicatorKinds(),
+        lucky: this.luckySeats.includes(seat),
       };
       return R.evaluateHand(closed, p.melds, winId, ctx);
     }

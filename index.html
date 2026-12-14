@@ -8,6 +8,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#05060f">
 <title>NEON RIICHI — ネオン立直麻雀</title>
+<meta property="og:title" content="NEON RIICHI — ネオン立直麻雀">
+<meta property="og:description" content="スマホ・PCのブラウザで遊べる無料ゲームです。インストール不要！">
+<meta property="og:url" content="https://titan11111.github.io/355-neon-riichi/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="fc-ios-controller.css">
 <style>/* NEON RIICHI — style.css */
 :root { --cyan: #22d3ee; --violet: #a855f7; --pink: #f472b6; --ink: #e2e8f0; }
@@ -221,12 +226,80 @@ button { font-family: inherit; touch-action: manipulation; }
 /* 共通部品 fc-ios-controller の配色をネオン用に上書き */
 :root { --fc-shell: #0b1022; --fc-shell-lo: #070a18; --fc-shell-line: #22d3ee; }
 #pause .card { text-align: center; }
+
+/* ---------- モード選択 ---------- */
+.mtabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 8px; }
+.mtabs button { border: 1px solid rgba(148,163,184,.4); background: rgba(15,23,42,.8); color: #e2e8f0; border-radius: 12px; padding: 10px 4px; font-size: 16px; font-weight: 900; }
+.mtabs button small { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; margin-top: 3px; }
+.mtabs button.on { border-color: #22d3ee; box-shadow: 0 0 0 2px #22d3ee, 0 0 16px rgba(34,211,238,.5); background: rgba(8,51,68,.85); }
+.mpanel { display: none; text-align: left; } .mpanel.on { display: block; }
+.lvrow { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-weight: 800; font-size: 14px; }
+.lvrow span { width: 84px; } .lvrow input { flex: 1; accent-color: #a855f7; } .lvrow b { width: 150px; text-align: right; color: #fde68a; font-size: 13px; }
+.enc { display: flex; gap: 10px; margin: 10px 0; }
+.enc > div { flex: 1; border-radius: 14px; padding: 10px 6px; border: 2px solid var(--pc); background: linear-gradient(160deg, rgba(2,6,23,.9), color-mix(in srgb, var(--pc) 30%, transparent)); box-shadow: 0 0 18px color-mix(in srgb, var(--pc) 60%, transparent); animation: encIn .5s cubic-bezier(.34,1.56,.64,1) both; }
+.enc img { width: 96px; height: 96px; border-radius: 12px; }
+.enc .n { font-weight: 900; font-size: 17px; color: #fff; } .enc .r { font-size: 12px; color: #cbd5e1; } .enc .l { font-size: 13px; font-weight: 800; color: #f8fafc; margin-top: 4px; }
+@keyframes encIn { from { transform: translateY(30px) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- ひよこ先生（下25%の帯の上段。牌は隠さない） ---------- */
+#tutor { position: absolute; left: 50%; transform: translateX(-50%); bottom: 126px; width: 840px; height: 48px; z-index: 7; display: none;
+  align-items: center; gap: 10px; padding: 0 14px; border-radius: 14px; background: linear-gradient(90deg, rgba(254,243,199,.97), rgba(253,230,138,.95));
+  box-shadow: 0 0 0 2px #f59e0b, 0 0 18px rgba(245,158,11,.45); color: #1f1300; }
+#tutor .pi { font-size: 30px; animation: bob 1.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-3px) rotate(4deg); } }
+#tutor .tx { font-size: 15px; font-weight: 800; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#tutor .tg { display: inline-block; margin-right: 8px; padding: 0 8px; border-radius: 999px; background: #e11d48; color: #fff; font-size: 12px; }
+.mode-piyoko #tutor { display: flex; } .mode-piyoko #hint { display: none !important; }
+#hand .tile.h .poi { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); white-space: nowrap; z-index: 2; pointer-events: none;
+  font-size: 12px; font-weight: 900; color: #fff; background: #e11d48; border-radius: 999px; padding: 1px 6px; box-shadow: 0 0 8px #e11d48; }
+
+/* ---------- 魔物の派手なカットイン ---------- */
+#fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
+#mcut { --fx: #22d3ee; position: fixed; inset: 0; z-index: 41; pointer-events: none; overflow: hidden; }
+#mcut.hide { display: none; }
+#mcut-speed { position: absolute; inset: -60%; opacity: .5; animation: spin 5s linear infinite;
+  background: repeating-conic-gradient(from 0deg, var(--fx) 0deg 1.6deg, transparent 1.6deg 7deg);
+  -webkit-mask: radial-gradient(circle, transparent 18%, black 55%); mask: radial-gradient(circle, transparent 18%, black 55%); }
+@keyframes spin { to { transform: rotate(360deg); } }
+#mcut-flash { position: absolute; inset: 0; opacity: 0; }
+#mcut-flash.play { animation: fl2 .55s ease-out forwards; }
+@keyframes fl2 { 0% { opacity: .9; } 100% { opacity: 0; } }
+#mcut-wrap { position: absolute; left: -8%; right: -8%; top: 40%; height: 9rem; margin-top: -4.5rem; }
+#mcut.big #mcut-wrap { height: 11.5rem; margin-top: -5.75rem; }
+#mcut-band { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 16px;
+  background: linear-gradient(90deg, rgba(2,6,23,.92), color-mix(in srgb, var(--fx) 75%, #000) 50%, rgba(2,6,23,.92));
+  border-top: 4px solid #fff; border-bottom: 4px solid #fff; box-shadow: 0 0 40px var(--fx); transform: translateX(110%) skewY(-6deg); }
+#mcut-band.play { animation: band var(--dur,1.4s) cubic-bezier(.2,.9,.2,1) forwards; }
+@keyframes band { 0% { transform: translateX(110%) skewY(-6deg); } 14% { transform: translateX(0) skewY(-6deg); } 84% { transform: translateX(0) skewY(-6deg); opacity: 1; } 100% { transform: translateX(-110%) skewY(-6deg); opacity: 0; } }
+#mcut-av { width: 7.5rem; height: 7.5rem; border-radius: 16px; background-size: cover; background-position: center; box-shadow: 0 0 0 3px #fff, 0 0 24px var(--fx); }
+#mcut.big #mcut-av { width: 9.5rem; height: 9.5rem; }
+#mcut-av.play { animation: pop .55s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes pop { 0% { transform: scale(0) rotate(-30deg); } 60% { transform: scale(1.2) rotate(8deg); } 100% { transform: scale(1); } }
+#mcut-name { display: inline-block; font-size: 15px; font-weight: 900; color: #fff; background: rgba(2,6,23,.7); padding: 2px 10px; border-radius: 999px; }
+#mcut-act { font-size: 64px; font-weight: 900; color: #fff; line-height: 1.05; -webkit-text-stroke: 2px #0f172a; text-shadow: 0 0 18px var(--fx), 0 0 36px var(--fx), 0 5px 0 #0f172a; }
+#mcut.big #mcut-act { font-size: 84px; }
+#mcut-act.play { animation: slam .6s ease-out both; }
+@keyframes slam { 0% { transform: scale(3); opacity: 0; filter: blur(8px); } 30% { transform: scale(.9); opacity: 1; filter: none; } 45% { transform: scale(1.08); } 60%, 100% { transform: scale(1); } }
+#mcut-line { font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 3px #000; }
+@media (max-height: 500px) { #mcut-wrap { height: 6.5rem; margin-top: -3.25rem; } #mcut.big #mcut-wrap { height: 8rem; margin-top: -4rem; }
+  #mcut-av, #mcut.big #mcut-av { width: 5.5rem; height: 5.5rem; } #mcut-act { font-size: 44px; } #mcut.big #mcut-act { font-size: 56px; } #mcut-line { font-size: 14px; } }
+.shake-s { animation: shS .35s; } .shake-m { animation: shM .6s; } .shake-l { animation: shL .9s; }
+@keyframes shS { 25% { transform: translate(-4px,2px); } 50% { transform: translate(4px,-2px); } 75% { transform: translate(-2px,3px); } }
+@keyframes shM { 15% { transform: translate(-9px,4px); } 30% { transform: translate(8px,-6px); } 45% { transform: translate(-7px,7px); } 60% { transform: translate(6px,-3px); } 80% { transform: translate(-3px,2px); } }
+@keyframes shL { 10% { transform: translate(-16px,8px) rotate(-1deg); } 22% { transform: translate(15px,-10px) rotate(1deg); } 35% { transform: translate(-13px,12px); } 50% { transform: translate(11px,-8px); } 65% { transform: translate(-8px,6px); } 80% { transform: translate(5px,-3px); } }
+.piyoko-comment { margin-top: 10px; padding: 10px 14px; border-radius: 12px; background: #fef3c7; color: #3b2600; font-weight: 800; font-size: 14px; }
+/* スタート画面：開始ボタンは常に見える位置（下に固定） */
+#start .cbtns { position: sticky; bottom: -18px; margin: 10px -22px -18px; padding: 10px 22px 14px; background: linear-gradient(180deg, rgba(20,14,50,0), rgba(20,14,50,.98) 30%); }
+@media (max-height: 500px) {
+  #start .card { padding: 10px 18px; }
+  #start .logo { font-size: 30px; }
+  #start .mtabs { margin: 6px 0; } #start .mtabs button { padding: 6px 4px; font-size: 14px; }
+  #start .card p { font-size: 12.5px; line-height: 1.45; margin: 4px 0; }
+  #start .lvrow { margin: 2px 0; } #start .who img { max-height: 92px; width: auto; }
+  #start .cbtn { height: 46px; font-size: 16px; }
+  .enc img { width: 70px; height: 70px; } .enc .l { font-size: 12px; }
+}
 </style>
-    <meta property="og:title" content="NEON RIICHI — ネオン立直麻雀">
-    <meta property="og:description" content="スマホ・PCのブラウザで遊べる無料ゲームです。インストール不要！">
-    <meta property="og:url" content="https://titan11111.github.io/355-neon-riichi/">
-    <meta property="og:type" content="website">
-    <meta name="twitter:card" content="summary">
 </head>
 <body>
 <!-- スタート（最初のタップで音声を有効化） -->
@@ -234,13 +307,27 @@ button { font-family: inherit; touch-action: manipulation; }
   <div class="card" style="text-align:center">
     <div class="logo">NEON RIICHI</div>
     <p style="margin:2px 0 0;font-weight:800;color:#c4b5fd">ネオン立直麻雀 ― 東1局一本勝負</p>
-    <div class="who" id="who"></div>
-    <p>あなたは東家（親）。25000点持ちで、和了か流局で終わります。<br>牌は<b>1回タップで選択、もう一度タップ（または上にスワイプ）で捨てる</b>。</p>
+    <div class="mtabs" id="mtabs">
+      <button data-mode="piyoko">🐣 ピヨピヨ<small>はじめて・解説つき</small></button>
+      <button data-mode="monster">😈 魔物バトル<small>Lv.1〜5の魔物と対戦</small></button>
+      <button data-mode="neon">🌃 ネオン雀荘<small>本格ルールの3人と</small></button>
+    </div>
+    <div class="mpanel" id="mp-piyoko">
+      <p><b>ひよこ先生</b>が、あなたの手牌を本物の計算（あと何枚でテンパイ・待ち・良い牌の残り枚数）で解説。捨てるとよい牌に「🐣ポイ!」が付きます。相手はLv.1の魔物。<br>役がなくても形ができればアガれる<b>練習ラッキーアガリ</b>つき。</p>
+    </div>
+    <div class="mpanel" id="mp-monster">
+      <div class="lvrow"><span>右（下家）</span><input type="range" min="1" max="5" value="2" id="lv1"><b id="lvl1"></b></div>
+      <div class="lvrow"><span>上（対面）</span><input type="range" min="1" max="5" value="3" id="lv2"><b id="lvl2"></b></div>
+      <div class="lvrow"><span>左（上家）</span><input type="range" min="1" max="5" value="2" id="lv3"><b id="lvl3"></b></div>
+      <p class="credit">毎局、レベルに合った魔物がランダムに登場（全31体）。Lv.5は神話のボス級。ルールは本格（役なし和了不可）。</p>
+    </div>
+    <div class="mpanel" id="mp-neon"><div class="who" id="who"></div></div>
+    <p style="margin:6px 0 0">あなたは東家（親）・25000点・東1局一本勝負。牌は<b>タップで選択→もう一度タップ（上スワイプ）で捨てる</b>。</p>
+    <p class="credit">ボイス：VOICEVOX:春日部つむぎ／VOICEVOX:麒ヶ島宗麟／VOICEVOX:No.7／VOICEVOX:剣崎雌雄　キャラクター画像：AI生成（本作オリジナル）　魔物の声：端末の読み上げ</p>
     <div class="cbtns">
       <button class="cbtn" id="btnStart">対局開始（音声ON）</button>
       <button class="cbtn sec" id="btnStartMute">音なしで開始</button>
     </div>
-    <p class="credit">ボイス：VOICEVOX:春日部つむぎ／VOICEVOX:麒ヶ島宗麟／VOICEVOX:No.7／VOICEVOX:剣崎雌雄　キャラクター画像：AI生成（本作オリジナル）</p>
   </div>
 </div>
 
@@ -279,6 +366,7 @@ button { font-family: inherit; touch-action: manipulation; }
 
     <div id="actions"></div>
     <div id="hint"></div>
+    <div id="tutor"><div class="pi">🐣</div><div class="tx"><span class="tg" id="tutorTarget"></span><span id="tutorText"></span></div></div>
     <div id="hand"></div>
     <div id="flash"></div>
   </div>
@@ -330,6 +418,24 @@ button { font-family: inherit; touch-action: manipulation; }
     <p>CPUの手番も止まっています。<br>キーボード：←→で牌を選ぶ／Z・Spaceで捨てる／Xで取消／Pで一時停止</p>
     <div class="cbtns"><button class="cbtn" id="btnResume">再開する</button></div>
   </div>
+</div>
+
+<div class="modal" id="encounter">
+  <div class="card" style="text-align:center" id="encCard">
+    <h2>⚔️ 対戦相手があらわれた！</h2>
+    <div id="encList" class="enc"></div>
+    <p class="credit">タップでスタート</p>
+  </div>
+</div>
+
+<canvas id="fx-canvas"></canvas>
+<div id="mcut" class="hide">
+  <div id="mcut-speed"></div>
+  <div id="mcut-flash"></div>
+  <div id="mcut-wrap"><div id="mcut-band">
+    <div id="mcut-av"></div>
+    <div class="mtxt"><div id="mcut-name"></div><div id="mcut-act"></div><div id="mcut-line"></div></div>
+  </div></div>
 </div>
 
 <div id="rotate"><div class="ph"></div>iPhoneを横向きにしてね</div>
@@ -568,6 +674,14 @@ button { font-family: inherit; touch-action: manipulation; }
       if (!r) continue;
       if (!best || r.base > best.base || (r.base === best.base && (r.han > best.han || (r.han === best.han && r.fu > best.fu)))) best = r;
     }
+    // ピヨピヨモードの救済：形はできているのに役がない時だけ「練習ラッキーアガリ」1翻30符
+    if (!best && ctx.lucky) {
+      const yaku = [{ name: '練習ラッキーアガリ', han: 1, lucky: true }];
+      if (dora) yaku.push({ name: 'ドラ', han: dora });
+      if (ura) yaku.push({ name: '裏ドラ', han: ura });
+      const han = 1 + dora + ura;
+      best = { yaku, yakuHan: 1, han, fu: 30, yakuman: 0, base: basePoints(han, 30, 0), label: rankLabel(han, 30, 0), lucky: true };
+    }
     return best;
 
     /* ---- 内部関数 ---- */
@@ -801,8 +915,9 @@ button { font-family: inherit; touch-action: manipulation; }
   const sortIds = (a) => a.sort((x, y) => x - y);
 
   class Game {
-    constructor({ agents, seed, onEvent, dealer = 0 }) {
+    constructor({ agents, seed, onEvent, dealer = 0, luckySeats = [] }) {
       this.agents = agents;
+      this.luckySeats = luckySeats; // ピヨピヨモードで救済を受ける席
       this.rng = seed != null ? mulberry32(seed) : Math.random;
       this.onEvent = onEvent || (() => {});
       this.dealer = dealer;
@@ -941,6 +1056,7 @@ button { font-family: inherit; touch-action: manipulation; }
         chiihou: isTsumo && firstDraw && seat !== this.dealer,
         doraIndicators: this.doraIndicatorKinds(),
         uraIndicators: this.uraIndicatorKinds(),
+        lucky: this.luckySeats.includes(seat),
       };
       return R.evaluateHand(closed, p.melds, winId, ctx);
     }
@@ -1300,6 +1416,11 @@ button { font-family: inherit; touch-action: manipulation; }
       this.p = PERSONAS[persona];
       this.delay = opts.delay != null ? opts.delay : 0;
       this.mood = 'normal';
+      // レベル調整（Lv.1ほどランダムに捨て、ロンを見逃す。公開情報しか使わない点は同じ）
+      this.randomRate = opts.randomRate || 0;
+      this.missRon = opts.missRon || 0;
+      this.noCalls = !!opts.noCalls;
+      this.rand = opts.rand || Math.random;
       this.onSay = opts.onSay || (() => {});
       this.saidOnce = {};
     }
@@ -1427,7 +1548,7 @@ button { font-family: inherit; touch-action: manipulation; }
 
     async selfAction(view, opts) {
       await this.wait();
-      if (opts.canTsumo) { this.mood = 'smile'; return { type: 'tsumo' }; }
+      if (opts.canTsumo && !(this.missRon && this.rand() < this.missRon)) { this.mood = 'smile'; return { type: 'tsumo' }; }
       const riichiOpp = this.riichiOpponents(view).length > 0;
       const meldN = view.players[this.seat].melds.length;
       if (opts.ankan.length && !(this.persona === 'defense' && riichiOpp)) {
@@ -1439,7 +1560,11 @@ button { font-family: inherit; touch-action: manipulation; }
         if (R.shanten(c, meldN + 1) <= before) return { type: 'ankan', kind: k };
       }
       if (opts.kakan.length && !riichiOpp && this.persona === 'attack') return { type: 'kakan', kind: opts.kakan[0] };
-      const best = this.chooseDiscard(view, opts.discardable);
+      let best = this.chooseDiscard(view, opts.discardable);
+      if (this.randomRate && !view.players[this.seat].riichi && this.rand() < this.randomRate) {
+        const id = opts.discardable[Math.floor(this.rand() * opts.discardable.length)];
+        best = { id, k: kindOf(id) };
+      }
       if (opts.riichiDiscards.includes(best.id)) {
         let doRiichi = true;
         // 守備型は他家リーチ中は無理に追いかけない（ダマで回す）
@@ -1451,7 +1576,8 @@ button { font-family: inherit; touch-action: manipulation; }
 
     async reaction(view, opts) {
       await this.wait();
-      if (opts.ron) { this.mood = 'smile'; return { type: 'ron' }; }
+      if (opts.ron && !(this.missRon && this.rand() < this.missRon)) { this.mood = 'smile'; return { type: 'ron' }; }
+      if (this.noCalls) return { type: 'pass' };
       const k = kindOf(opts.tile);
       const riichiOpp = this.riichiOpponents(view).length > 0;
       const me = view.players[this.seat];
@@ -1516,6 +1642,294 @@ button { font-family: inherit; touch-action: manipulation; }
   G.MJVisibleCounts = visibleCounts;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script>/* NEON RIICHI — modes.js : 魔物31体・派手な演出・ひよこ先生（わくわく3D麻雀から移植） */
+(function () {
+  'use strict';
+  const MONSTERS = [
+      // ---- Lv.1 ----
+      { id:'bakeneko', lv:1, name:'化け猫ミケ', emoji:'🐱', region:'日本の妖怪', color:'#f472b6', fx:'sakura', intro:'ニャフフ、遊んであげるニャ', riichi:'ニャッ！リーチだニャ！', pon:'その牌、いただきニャ！', win:'ニャーン！アガリだニャ〜！' },
+      { id:'karakasa', lv:1, name:'からかさ小僧', emoji:'☂️', region:'日本の妖怪', color:'#a855f7', fx:'water', intro:'ぴょんぴょん、雨の日はおまかせ！', riichi:'からかさ開いてリーチ！', pon:'パッと開いてポン！', win:'雨あがりのアガリ〜！' },
+      { id:'tanuki', lv:1, name:'化け狸ポン吉', emoji:'🦝', region:'日本の妖怪', color:'#ca8a04', fx:'leaf', intro:'ドロン！化けて出たポン！', riichi:'腹つづみリーチだポン！', pon:'ポンはオイラの名前だポン！', win:'ドロロン！アガリだポン！' },
+      { id:'kappa', lv:1, name:'河童カワタロ', emoji:'🥒', region:'日本の妖怪', color:'#22c55e', fx:'water', intro:'きゅうり、持ってきた？', riichi:'お皿がかわく前にリーチ！', pon:'スイ〜っとポン！', win:'ザブーン！アガリだ〜！' },
+      { id:'kobold', lv:1, name:'コボルト', emoji:'⛏️', region:'ヨーロッパの鉱山の精', color:'#f59e0b', fx:'gold', intro:'鉱山のおくから来たぞ！', riichi:'カンカン、リーチ！', pon:'ほりだしものポン！', win:'金ぴかアガリ！' },
+      { id:'scarab', lv:1, name:'スカラベ坊や', emoji:'🪲', region:'エジプトの聖なる虫', color:'#0ea5e9', fx:'sand', intro:'ころころ、ふんころがし参上！', riichi:'砂をころがしてリーチ！', pon:'ころっとポン！', win:'太陽をころがしてアガリ！' },
+      // ---- Lv.2 ----
+      { id:'nekomata', lv:2, name:'猫又ギン', emoji:'🐈‍⬛', region:'日本の妖怪・化け猫', color:'#6366f1', fx:'dark', intro:'しっぽ二本はダテじゃないニャ', riichi:'妖火ゆらめくリーチ…ニャ', pon:'その牌、ひっかいてポン！', win:'ギニャー！化け猫の勝ちだ！' },
+      { id:'yukionna', lv:2, name:'雪女シラユキ', emoji:'❄️', region:'日本の妖怪', color:'#38bdf8', fx:'ice', intro:'…こごえてしまいなさい', riichi:'吹雪のリーチ…', pon:'氷づけにしてポン', win:'ふふ…白銀のアガリ' },
+      { id:'troll', lv:2, name:'トロール', emoji:'🪨', region:'北欧の岩の巨人', color:'#78716c', fx:'rock', intro:'グオォ、橋をわたるなら勝負だ', riichi:'ドスン！リーチ！', pon:'ゴロッとポン！', win:'グオオオ！アガリだァ！' },
+      { id:'nix', lv:2, name:'ニクス', emoji:'🌊', region:'北欧の水の精', color:'#06b6d4', fx:'water', intro:'湖のしらべを聴いて…', riichi:'さざなみのリーチ', pon:'水しぶきポン！', win:'湖の底へ…アガリよ' },
+      { id:'mummy', lv:2, name:'マミー', emoji:'🧟', region:'エジプトのミイラ', color:'#d6b370', fx:'sand', intro:'ミイラ…ミイラ…', riichi:'包帯ほどけてリーチ！', pon:'ぐるぐるポン！', win:'千年の眠りからアガリ！' },
+      { id:'rakshasa', lv:2, name:'ラクシャーサ', emoji:'👹', region:'インドの羅刹', color:'#dc2626', fx:'fire', intro:'夜の森から来たぞ', riichi:'羅刹の炎、リーチ！', pon:'ガブッとポン！', win:'ガハハ！羅刹のアガリ！' },
+      // ---- Lv.3 ----
+      { id:'tengu', lv:3, name:'大天狗', emoji:'👺', region:'日本の妖怪', color:'#ef4444', fx:'wind', intro:'修行が足りんな', riichi:'天狗風、リーチ！', pon:'うちわでひとあおぎ、ポン！', win:'喝ッ！天狗のアガリ！' },
+      { id:'draugr', lv:3, name:'ドラウグル', emoji:'💀', region:'北欧の墓守', color:'#84cc16', fx:'dark', intro:'墓の宝を…かえせ…', riichi:'冥い墓からリーチ…', pon:'骨の手でポン…', win:'死者の宝、アガリだ…' },
+      { id:'fenrir', lv:3, name:'フェンリル', emoji:'🐺', region:'北欧の大狼', color:'#60a5fa', fx:'thunder', intro:'鎖はもう切れたぞ', riichi:'月にほえる！リーチ！', pon:'かみくだいてポン！', win:'ウオオーン！アガリ！' },
+      { id:'sphinx', lv:3, name:'スフィンクス', emoji:'🦁', region:'エジプトの番人', color:'#eab308', fx:'sand', intro:'なぞを解けねば通さぬ', riichi:'なぞかけリーチ', pon:'答えはポン！', win:'正解は…アガリだ！' },
+      { id:'naga', lv:3, name:'ナーガ王', emoji:'🐍', region:'インドの蛇神', color:'#10b981', fx:'water', intro:'七つ首の王が相手だ', riichi:'とぐろを巻いてリーチ', pon:'シャーッ！ポン！', win:'大蛇の一撃、アガリ！' },
+      { id:'wyvern', lv:3, name:'ワイバーン', emoji:'🐉', region:'ヨーロッパの飛竜', color:'#f97316', fx:'fire', intro:'空から失礼するぜ', riichi:'急降下リーチ！', pon:'わしづかみポン！', win:'火を吹くアガリだ！' },
+      // ---- Lv.4 ----
+      { id:'kyubi', lv:4, name:'九尾の狐タマモ', emoji:'🦊', region:'日本の大妖怪', color:'#fb923c', fx:'fire', intro:'九つの尾…数えきれるかしら？', riichi:'狐火のリーチ', pon:'化かしてポン♪', win:'コンコン…化かされたわね、アガリ' },
+      { id:'timethief', lv:4, name:'時間泥棒クロック', emoji:'⏳', region:'時のはざまの盗人', color:'#a78bfa', fx:'time', intro:'キミの時間、少しもらうよ', riichi:'チクタク…リーチ', pon:'時間ごといただきポン', win:'時は止まった…アガリ' },
+      { id:'ammit', lv:4, name:'アメミット', emoji:'🐊', region:'エジプトの心臓喰らい', color:'#14b8a6', fx:'sand', intro:'心臓の重さをはかってやろう', riichi:'審判のリーチ！', pon:'パクッとポン！', win:'ガブリ！天秤はかたむいた！' },
+      { id:'mahisha', lv:4, name:'マヒシャースラ', emoji:'🐃', region:'インドの水牛魔王', color:'#b45309', fx:'fire', intro:'水牛の魔王、ここにあり', riichi:'大地をゆらしてリーチ！', pon:'角でつきあげポン！', win:'ブモォォ！アガリだ！' },
+      { id:'jormungand', lv:4, name:'ヨルムンガンド', emoji:'🌀', region:'北欧の世界蛇', color:'#0d9488', fx:'water', intro:'世界をひとまきしてきた', riichi:'海がさけるリーチ！', pon:'大海のうねりでポン！', win:'世界蛇のアガリだ！' },
+      { id:'gracia', lv:4, name:'ガラシャ', emoji:'🌸', region:'戦国の姫', color:'#e879f9', fx:'sakura', intro:'いざ、お手合わせを', riichi:'花の散るまえにリーチ', pon:'失礼、ポンいたします', win:'見事…わたくしのアガリです' },
+      // ---- Lv.5 ----
+      { id:'odin', lv:5, name:'オーディン', emoji:'👁️', region:'北欧の主神', color:'#fbbf24', fx:'thunder', intro:'知恵の泉の水は、苦いぞ', riichi:'グングニル、リーチ！', pon:'大鴉が見ていたぞ、ポン', win:'ヴァルハラへようこそ。アガリだ' },
+      { id:'loki', lv:5, name:'ロキ', emoji:'🃏', region:'北欧のいたずら神', color:'#22c55e', fx:'trick', intro:'やあ、だまされる準備はいい？', riichi:'うそかホントか、リーチ！', pon:'ひっかかったね、ポン！', win:'アハハ！ぜーんぶ計算どおり、アガリ！' },
+      { id:'enma', lv:5, name:'エンマ大王', emoji:'📜', region:'地獄の裁判官', color:'#b91c1c', fx:'fire', intro:'その打牌、すべて記録しておるぞ', riichi:'判決！リーチ！', pon:'没収！ポン！', win:'判決を言いわたす！アガリじゃ！' },
+      { id:'ashura', lv:5, name:'アシュラ', emoji:'⚔️', region:'三面六臂の戦神', color:'#f43f5e', fx:'fire', intro:'六本の腕で、相手をしよう', riichi:'三面六臂、リーチ！', pon:'腕一本でポン！', win:'戦いの神のアガリ！' },
+      { id:'ravana', lv:5, name:'ラーヴァナ', emoji:'👑', region:'インドの十の頭の魔王', color:'#9333ea', fx:'cosmic', intro:'十の頭がおまえを見ている', riichi:'十倍のリーチ！', pon:'十本の手でポン！', win:'魔王ランカーの勝利だ！' },
+      { id:'apep', lv:5, name:'アペプ', emoji:'🌑', region:'エジプトの闇の大蛇', color:'#7c3aed', fx:'dark', intro:'太陽を飲みこみに来た', riichi:'闇がせまる…リーチ', pon:'ひと飲みポン', win:'世界は闇に…アガリ' },
+      { id:'nidhogg', lv:5, name:'ニーズヘッグ', emoji:'🐲', region:'北欧の黒竜', color:'#15803d', fx:'dark', intro:'世界樹の根を、かじり終えたところだ', riichi:'黒竜のリーチ！', pon:'根こそぎポン！', win:'黒き竜のアガリだァ！' }
+  ];
+  // 魔物のレベル → CPUの思考（公開情報だけで判断する点はどのレベルも同じ）
+  const LEVELS = {
+    1: { label: 'Lv.1 やさしい', randomRate: 0.6, missRon: 0.35, noCalls: true },
+    2: { label: 'Lv.2 ふつう', randomRate: 0.3, missRon: 0.1, noCalls: false },
+    3: { label: 'Lv.3 ちょい強', randomRate: 0.1, missRon: 0, noCalls: false },
+    4: { label: 'Lv.4 つよい', randomRate: 0, missRon: 0, noCalls: false },
+    5: { label: 'Lv.5 最強王', randomRate: 0, missRon: 0, noCalls: false },
+  };
+  const PERSONA_NAME = { attack: '攻撃型', defense: '守備型', value: '高打点型' };
+  // 魔物ごとの性格（攻撃・守備・高打点）。ボス級ほど性格がはっきり出る
+  const MONSTER_PERSONA = {
+    bakeneko: 'attack', karakasa: 'attack', tanuki: 'value', kappa: 'attack', kobold: 'value', scarab: 'defense',
+    nekomata: 'attack', yukionna: 'defense', troll: 'attack', nix: 'defense', mummy: 'defense', rakshasa: 'attack',
+    tengu: 'value', draugr: 'defense', fenrir: 'attack', sphinx: 'defense', naga: 'value', wyvern: 'attack',
+    kyubi: 'value', timethief: 'defense', ammit: 'defense', mahisha: 'attack', jormungand: 'value', gracia: 'defense',
+    odin: 'defense', loki: 'attack', enma: 'defense', ashura: 'attack', ravana: 'value', apep: 'value', nidhogg: 'attack',
+  };
+
+  // 魔物の肖像（絵文字＋ネオンのオーラをCanvasで描いた画像。差し替えは assets の画像を優先）
+  const portraitCache = {};
+  function monsterPortrait(m) {
+    if (portraitCache[m.id]) return portraitCache[m.id];
+    const c = document.createElement('canvas'); c.width = 300; c.height = 300;
+    const x = c.getContext('2d');
+    const bg = x.createLinearGradient(0, 0, 0, 300);
+    bg.addColorStop(0, '#0b0a24'); bg.addColorStop(1, '#05060f');
+    x.fillStyle = bg; x.fillRect(0, 0, 300, 300);
+    const g = x.createRadialGradient(150, 160, 10, 150, 160, 150);
+    g.addColorStop(0, m.color + 'dd'); g.addColorStop(0.5, m.color + '44'); g.addColorStop(1, m.color + '00');
+    x.fillStyle = g; x.fillRect(0, 0, 300, 300);
+    x.strokeStyle = m.color + '88'; x.lineWidth = 2;
+    for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(0, 40 + i * 30); x.lineTo(300, 10 + i * 30); x.stroke(); }
+    x.font = '170px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = m.color; x.shadowBlur = 30;
+    x.fillText(m.emoji, 150, 165);
+    return (portraitCache[m.id] = c.toDataURL('image/png'));
+  }
+
+  function monsterChar(m, lv) {
+    const persona = MONSTER_PERSONA[m.id] || 'attack';
+    return {
+      id: 'm_' + m.id, monster: m, name: m.name, emoji: m.emoji, color: m.color, fx: m.fx, lv, persona,
+      type: `Lv.${lv} ${PERSONA_NAME[persona]}`, region: m.region,
+      portrait: null, // 描画時に monsterPortrait で作る
+      lines: { start: m.intro, riichi: m.riichi, pon: m.pon, chi: m.pon, kan: m.pon, ron: m.win, tsumo: m.win, dealin: 'ぐぬぬ…やられた！' },
+      voicePitch: [1.3, 1.25, 1.05, 0.95, 0.8, 0.7][lv] || 1,
+    };
+  }
+
+  function pickMonsters(levels, rand = Math.random) {
+    const used = new Set();
+    return levels.map((lv) => {
+      let pool = MONSTERS.filter((m) => m.lv === lv && !used.has(m.id));
+      if (!pool.length) pool = MONSTERS.filter((m) => !used.has(m.id));
+      const m = pool[Math.floor(rand() * pool.length)];
+      used.add(m.id);
+      return monsterChar(m, lv);
+    });
+  }
+
+  /* ---------- 派手な演出（わくわく3D麻雀の演出エンジンを移植） ---------- */
+  const FX_THEMES = {
+    sakura: { colors: ['#fbcfe8', '#f472b6', '#fff1f2'], shape: 'petal', g: 0.05 },
+    water: { colors: ['#7dd3fc', '#38bdf8', '#e0f2fe'], shape: 'circle', g: 0.14 },
+    leaf: { colors: ['#84cc16', '#ca8a04', '#facc15'], shape: 'petal', g: 0.06 },
+    gold: { colors: ['#fde047', '#facc15', '#fff7ed'], shape: 'star', g: 0.08 },
+    sand: { colors: ['#fcd34d', '#d6b370', '#fef3c7'], shape: 'circle', g: 0.04, small: true },
+    dark: { colors: ['#7c3aed', '#4c1d95', '#c4b5fd', '#22d3ee'], shape: 'circle', g: -0.05 },
+    ice: { colors: ['#e0f2fe', '#bae6fd', '#ffffff'], shape: 'glyph', glyphs: ['❄', '✦', '❅'], g: 0.03 },
+    rock: { colors: ['#a8a29e', '#78716c', '#e7e5e4'], shape: 'shard', g: 0.3 },
+    fire: { colors: ['#f97316', '#ef4444', '#fde047'], shape: 'circle', g: -0.12 },
+    wind: { colors: ['#e2e8f0', '#a7f3d0', '#ffffff'], shape: 'shard', g: 0 },
+    thunder: { colors: ['#fde047', '#ffffff', '#93c5fd'], shape: 'shard', g: 0 },
+    time: { colors: ['#c4b5fd', '#a78bfa', '#fef3c7'], shape: 'glyph', glyphs: ['⏳', '⌛', '✧', 'Ⅻ', 'Ⅲ'], g: 0 },
+    cosmic: { colors: ['#e879f9', '#a855f7', '#fde047', '#ffffff'], shape: 'star', g: 0 },
+    trick: { colors: ['#22c55e', '#facc15', '#a855f7'], shape: 'glyph', glyphs: ['?', '!', '♣', '♠'], g: 0.02 },
+    neon: { colors: ['#22d3ee', '#a855f7', '#f472b6', '#ffffff'], shape: 'star', g: 0 },
+  };
+  const fx = { canvas: null, ctx: null, parts: [], bolts: [], rings: [], running: false, w: 0, h: 0 };
+  // パーティクルはプール方式（毎フレームDOMやオブジェクトを増やさない）
+  const POOL = [];
+  function getPart() { return POOL.pop() || {}; }
+
+  function initFx() {
+    fx.canvas = document.getElementById('fx-canvas');
+    fx.ctx = fx.canvas.getContext('2d');
+    resizeFx();
+    window.addEventListener('resize', resizeFx);
+  }
+  function resizeFx() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fx.w = window.innerWidth; fx.h = window.innerHeight;
+    fx.canvas.width = fx.w * dpr; fx.canvas.height = fx.h * dpr;
+    fx.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  function burst(theme, n, cx, cy, power) {
+    for (let i = 0; i < n; i++) {
+      const p = getPart(); const a = Math.random() * 6.283; const sp = (0.3 + Math.random()) * power;
+      p.x = cx; p.y = cy; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.life = 0; p.max = 45 + Math.random() * 50;
+      p.size = (theme.small ? 2 : 4) + Math.random() * (theme.small ? 3 : 8); p.rot = Math.random() * 6.28; p.vr = (Math.random() - 0.5) * 0.3;
+      p.color = pick(theme.colors); p.shape = theme.shape; p.glyph = theme.glyphs ? pick(theme.glyphs) : null; p.g = theme.g;
+      fx.parts.push(p);
+    }
+    start();
+  }
+  function bolts(color, n) {
+    for (let b = 0; b < n; b++) {
+      const pts = []; const x0 = Math.random() * fx.w; const tx = fx.w * (0.3 + Math.random() * 0.4), ty = fx.h * (0.35 + Math.random() * 0.2);
+      for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push({ x: x0 + (tx - x0) * t + (Math.random() - 0.5) * 60, y: -10 + (ty + 10) * t }); }
+      fx.bolts.push({ pts, life: 0, max: 14 + b * 3, color });
+    }
+    start();
+  }
+  function ring(color, cx, cy, maxR, delay) { fx.rings.push({ x: cx, y: cy, r: 10, maxR, life: -delay, max: 40, color }); start(); }
+  function start() { if (!fx.running) { fx.running = true; requestAnimationFrame(loop); } }
+  function loop() {
+    const ctx = fx.ctx; ctx.clearRect(0, 0, fx.w, fx.h); ctx.globalCompositeOperation = 'lighter';
+    fx.rings = fx.rings.filter((r) => {
+      r.life++; if (r.life < 0) return true;
+      const t = r.life / r.max; const rad = r.r + (r.maxR - r.r) * (1 - Math.pow(1 - t, 3));
+      ctx.globalAlpha = Math.max(0, 1 - t); ctx.strokeStyle = r.color; ctx.lineWidth = 14 * (1 - t) + 2;
+      ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, 6.283); ctx.stroke();
+      return r.life < r.max;
+    });
+    fx.bolts = fx.bolts.filter((b) => {
+      b.life++;
+      ctx.globalAlpha = (b.life % 4 < 2 ? 1 : 0.5) * Math.max(0, 1 - b.life / b.max);
+      ctx.strokeStyle = '#fff'; ctx.shadowColor = b.color; ctx.shadowBlur = 22; ctx.lineWidth = 4;
+      ctx.beginPath(); b.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+      ctx.shadowBlur = 0;
+      return b.life < b.max;
+    });
+    const keep = [];
+    for (const p of fx.parts) {
+      p.life++; p.vx *= 0.97; p.vy = p.vy * 0.97 + p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      const a = Math.max(0, 1 - p.life / p.max);
+      ctx.globalAlpha = a; ctx.fillStyle = p.color; ctx.strokeStyle = p.color;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      if (p.shape === 'circle') { ctx.beginPath(); ctx.arc(0, 0, p.size * (0.6 + a * 0.6), 0, 6.283); ctx.fill(); }
+      else if (p.shape === 'petal') { ctx.beginPath(); ctx.ellipse(0, 0, p.size, p.size * 0.5, 0, 0, 6.283); ctx.fill(); }
+      else if (p.shape === 'shard') { ctx.rotate(-p.rot + Math.atan2(p.vy, p.vx)); ctx.lineWidth = Math.max(1.5, p.size / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-p.size * 3, 0); ctx.stroke(); }
+      else if (p.shape === 'star') { const s = p.size; ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * .25, -s * .25); ctx.lineTo(s, 0); ctx.lineTo(s * .25, s * .25); ctx.lineTo(0, s); ctx.lineTo(-s * .25, s * .25); ctx.lineTo(-s, 0); ctx.lineTo(-s * .25, -s * .25); ctx.closePath(); ctx.fill(); }
+      else if (p.shape === 'glyph') { ctx.font = `900 ${Math.round(p.size * 2.4)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.glyph, 0, 0); }
+      ctx.restore();
+      if (p.life < p.max && p.y < fx.h + 60 && p.y > -80) keep.push(p); else POOL.push(p);
+    }
+    fx.parts = keep;
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (fx.parts.length || fx.bolts.length || fx.rings.length) requestAnimationFrame(loop);
+    else { fx.running = false; ctx.clearRect(0, 0, fx.w, fx.h); }
+  }
+
+  const ACTION_TEXT = { pon: 'ポン！', chi: 'チー！', kan: 'カン！', riichi: 'リーチ！', ron: 'ロン！', tsumo: 'ツモ！' };
+  let hideTimer = null;
+  // ポン/チー/カン＜リーチ＜ロン・ツモ の順に激しく
+  function actionFx(ch, action, avatarSrc) {
+    const power = action === 'riichi' ? 2 : (action === 'ron' || action === 'tsumo') ? 3 : 1;
+    const dur = [0, 1.1, 1.5, 2.0][power];
+    const theme = FX_THEMES[ch.fx] || FX_THEMES.neon;
+    const ov = document.getElementById('mcut');
+    ov.style.setProperty('--fx', ch.color); ov.style.setProperty('--dur', dur + 's');
+    ov.classList.toggle('big', power === 3);
+    const av = document.getElementById('mcut-av');
+    av.style.backgroundImage = `url("${avatarSrc}")`;
+    document.getElementById('mcut-name').textContent = ch.region ? `${ch.name}（${ch.region}）` : ch.name;
+    document.getElementById('mcut-act').textContent = ACTION_TEXT[action];
+    document.getElementById('mcut-line').textContent = ch.lines && ch.lines[action] ? `「${ch.lines[action]}」` : '';
+    ov.classList.remove('hide');
+    for (const id of ['mcut-band', 'mcut-av', 'mcut-act']) { const el = document.getElementById(id); el.classList.remove('play'); void el.offsetWidth; el.classList.add('play'); }
+    const fl = document.getElementById('mcut-flash');
+    fl.style.background = power === 3 ? '#fff' : ch.color;
+    fl.classList.remove('play'); if (power >= 2) { void fl.offsetWidth; fl.classList.add('play'); }
+    clearTimeout(hideTimer); hideTimer = setTimeout(() => ov.classList.add('hide'), dur * 1000);
+    const cx = fx.w / 2, cy = fx.h * 0.4;
+    burst(theme, [0, 60, 130, 220][power], cx, cy, [0, 7, 10, 14][power]);
+    if (power >= 2) bolts(ch.color, power === 3 ? 5 : 3);
+    if (power === 3) {
+      for (let i = 0; i < 3; i++) ring(i === 1 ? '#fff' : ch.color, cx, cy, Math.max(fx.w, fx.h) * 0.8, i * 8);
+      setTimeout(() => burst(theme, 100, fx.w * 0.2, fx.h * 0.3, 11), 260);
+      setTimeout(() => burst(theme, 100, fx.w * 0.8, fx.h * 0.3, 11), 480);
+    } else if (power === 2) ring(ch.color, cx, cy, Math.max(fx.w, fx.h) * 0.6, 0);
+    const st = document.getElementById('viewport');
+    st.classList.remove('shake-s', 'shake-m', 'shake-l'); void st.offsetWidth; st.classList.add(['', 'shake-s', 'shake-m', 'shake-l'][power]);
+    if (navigator.vibrate) { try { navigator.vibrate([[0], [30], [50, 30, 70], [110, 50, 180]][power]); } catch (e) {} }
+    return dur;
+  }
+
+  /* ---------- ひよこ先生（本物のシャンテン数・待ち・受け入れで解説） ---------- */
+  function tutorAdvice(game, teacher) {
+    const R = window.MJRules;
+    const p = game.players[0];
+    const view = game.view(0);
+    const meldN = p.melds.length;
+    const c = R.countsOf(p.hand);
+    const out = { text: '', target: '', recommend: null };
+    const yakuTarget = () => {
+      const all = c.slice(); p.melds.forEach((m) => m.tiles.forEach((id) => all[R.kindOf(id)]++));
+      const yh = [31, 32, 33, 27 + game.roundWind, 27 + p.wind].find((k) => all[k] >= 2);
+      if (yh != null) return `役牌（${R.kindName(yh)}）`;
+      const suit = [0, 0, 0]; let honors = 0, yao = 0;
+      for (let k = 0; k < 34; k++) { if (k < 27) suit[Math.floor(k / 9)] += all[k]; else honors += all[k]; if (R.isYaochu(k)) yao += all[k]; }
+      const dom = Math.max(...suit);
+      if (dom + honors >= 10) return `混一色（${['萬子', '筒子', '索子'][suit.indexOf(dom)]}）`;
+      if (yao <= 3) return '断么九（2〜8だけ）';
+      return meldN === 0 ? '立直（門前でテンパイ）' : '役牌・断么九';
+    };
+    out.target = yakuTarget();
+    if (p.hand.length % 3 === 2) {
+      // 自分の手番：おすすめ打牌
+      const opts = game.selfOptions ? null : null;
+      const best = teacher.chooseDiscard(view, p.hand.slice().filter((id) => !(p.kuikae || []).includes(R.kindOf(id))));
+      out.recommend = best.id;
+      const rest = c.slice(); rest[best.k]--;
+      const sh = R.shanten(rest, meldN);
+      const vis = window.MJVisibleCounts(view);
+      const uk = teacher.ukeire(rest, meldN, sh, vis);
+      const name = R.kindName(best.k);
+      if (sh <= 0) {
+        const own = rest.slice(); p.melds.forEach((m) => m.tiles.forEach((id) => own[R.kindOf(id)]++));
+        const waits = R.waitsOf(rest, meldN, own);
+        out.text = `「${name}」をポイすればテンパイピヨ！待ちは ${waits.map(R.kindName).join('・')}。` + (meldN === 0 && !p.riichi ? '『リーチ』ボタンも押せるピヨ！' : '');
+      } else {
+        out.text = `「${name}」をポイすると、テンパイまであと${sh}手（${sh}シャンテン）。手が進む牌は残り${uk}枚ピヨ！`;
+      }
+    } else {
+      const sh = R.shanten(c, meldN);
+      if (sh <= 0) {
+        const waits = game.waitsFor(0);
+        out.text = game.isFuriten(0, waits) ? 'フリテン中ピヨ…ロンはできないから、自分でツモるのを待つピヨ！' : `テンパイ中！ ${waits.map(R.kindName).join('・')} が出たらロン、引いたらツモピヨ！`;
+      } else out.text = `相手の番ピヨ。いまテンパイまであと${sh}手。ねらい目は${out.target}ピヨ！`;
+    }
+    return out;
+  }
+
+  function callAdvice(opts) {
+    const R = window.MJRules;
+    const k = R.kindOf(opts.tile);
+    if (opts.ron) return `ピヨッ！「${R.kindName(k)}」でアガれるピヨ！今すぐ『ロン』を押すピヨ！`;
+    if (opts.pon.length && k >= 31) return `「${R.kindName(k)}」は3枚そろうと役になるピヨ！『ポン』がおすすめ！`;
+    if (opts.pon.length || opts.chi.length) return `鳴けるけど、鳴くと『リーチ』ができなくなるピヨ。迷ったら『パス』でもOK！`;
+    return '';
+  }
+
+  window.NeonModes = { MONSTERS, LEVELS, PERSONA_NAME, monsterPortrait, monsterChar, pickMonsters, initFx, actionFx, tutorAdvice, callAdvice };
+})();
+</script>
 <script>/* =========================================================
  * NEON RIICHI — ui.js
  * 描画・操作・音声・演出。ルール判定は rules.js / game.js に任せる。
@@ -1532,7 +1946,7 @@ button { font-family: inherit; touch-action: manipulation; }
 
   /* ---------------- キャラクター ---------------- */
   // 席: 0=あなた(東・親) 1=下家(右) 2=対面(上) 3=上家(左)
-  const CHARS = [
+  const NEON_CHARS = [
     { id: 'player', name: 'あなた', type: 'プレイヤー', color: '#22d3ee', voice: 'player' },
     { id: 'hikaru', name: '朝霧 ヒカル', type: '攻撃型（速攻）', persona: 'attack', color: '#fb923c',
       lines: { start: 'いくよ！今日も攻めるからね！', riichi: 'リーチ！いくよ！', pon: 'ポン！', chi: 'チー！', kan: 'カン！',
@@ -1544,12 +1958,18 @@ button { font-family: inherit; touch-action: manipulation; }
       lines: { start: '大きく狙おう。安い手には興味ないの。', riichi: 'リーチ。大きく狙うわ。', pon: 'ポン。', chi: 'チー。', kan: 'カン。',
         ron: 'ロン。高いわよ。', tsumo: 'ツモ。いただくわ。', aim: 'ふふ、大きく狙おう。', dealin: 'やるわね。' } },
   ];
-  CHARS[0].lines = { riichi: 'リーチ！', pon: 'ポン！', chi: 'チー！', kan: 'カン！', ron: 'ロン！', tsumo: 'ツモ！' };
+  NEON_CHARS[0].lines = { riichi: 'リーチ！', pon: 'ポン！', chi: 'チー！', kan: 'カン！', ron: 'ロン！', tsumo: 'ツモ！' };
+  let CHARS = NEON_CHARS.slice();
+  // モード：piyoko（ひよこ先生つき・Lv.1魔物・救済あり）／monster（魔物バトル Lv.1〜5）／neon（本格ネオン雀荘）
+  let MODE = 'piyoko';
+  try { MODE = localStorage.getItem('tg.355.mode') || 'piyoko'; } catch (_) {}
+  const M = () => window.NeonModes;
   const SEAT_LABEL = ['自分', '下家', '対面', '上家'];
   const LAYER_ROT = [0, -90, 180, 90];
 
   function portrait(seat, mood) {
     const c = CHARS[seat];
+    if (c.monster) return M().monsterPortrait(c.monster);
     const key = seat === 0 ? 'player_normal' : `${c.id}_${mood || 'normal'}`;
     return A.chars[key] || A.chars[`${c.id}_normal`] || '';
   }
@@ -1618,7 +2038,7 @@ button { font-family: inherit; touch-action: manipulation; }
         src.onended = () => { if (this.current === src) this.current = null; };
       } else if (window.speechSynthesis && text) {
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ja-JP'; u.rate = 1.15; u.pitch = [1, 1.3, 0.8, 1.1][seat];
+        u.lang = 'ja-JP'; u.rate = 1.15; u.pitch = CHARS[seat].voicePitch || [1, 1.3, 0.8, 1.1][seat];
         speechSynthesis.speak(u);
       }
     },
@@ -1723,10 +2143,10 @@ button { font-family: inherit; touch-action: manipulation; }
     SVGC[k] = `<svg viewBox="0 0 60 84" preserveAspectRatio="none">${g}</svg>`;
     return SVGC[k];
   }
-  function tileHTML(k, size, extra = '', attrs = '') {
+  function tileHTML(k, size, extra = '', attrs = '', inner = '') {
     if (k === null) return `<div class="tile back ${size} ${extra}" ${attrs}></div>`;
     if (extra.includes('side')) return `<div class="tile ${size} ${extra}" ${attrs}><div class="rot">${faceSVG(k)}</div></div>`;
-    return `<div class="tile ${size} ${extra}" ${attrs}>${faceSVG(k)}</div>`;
+    return `<div class="tile ${size} ${extra}" ${attrs}>${faceSVG(k)}${inner}</div>`;
   }
   function meldHTML(m, ownerSeat, size) {
     // 鳴いた牌は、どの家から取ったかが分かるように横向き
@@ -1856,6 +2276,7 @@ button { font-family: inherit; touch-action: manipulation; }
   /* ---------------- 描画 ---------------- */
   function renderAll() {
     if (!game) return;
+    updateTutor();
     renderTable(); renderPanels(); renderHand(); renderActions(); renderInfo(); renderHint();
   }
 
@@ -1943,7 +2364,7 @@ button { font-family: inherit; touch-action: manipulation; }
       if (selected === id) cls += ' sel';
       if (myTurn && !ok.has(id)) cls += ' dim';
       if (myTurn && riichiMode && ok.has(id)) cls += ' ok';
-      return tileHTML(kindOf(id), 'h', cls, `data-id="${id}"`);
+      return tileHTML(kindOf(id), 'h', cls, `data-id="${id}"`, id === recommendId ? '<span class="poi">🐣ポイ!</span>' : '');
     }).join('');
   }
 
@@ -1981,6 +2402,32 @@ button { font-family: inherit; touch-action: manipulation; }
       }
       box.appendChild(btn('パス', 'pass', () => finishReact({ type: 'pass' })));
     }
+  }
+
+  // ひよこ先生：本物のシャンテン数・待ち・受け入れ枚数で解説（ピヨピヨモードのみ）
+  let recommendId = null;
+  let teacher = null;
+  function updateTutor() {
+    recommendId = null;
+    if (MODE !== 'piyoko' || !game || game.over) return;
+    if (!teacher) teacher = new MJCpuAgent(0, 'attack');
+    const p = game.players[0];
+    let text = '', target = '';
+    if (pending && pending.kind === 'react') {
+      text = M().callAdvice(pending.opts);
+      target = 'チャンス！';
+    } else {
+      const a = M().tutorAdvice(game, teacher);
+      text = a.text; target = 'ねらい目：' + a.target;
+      if (pending && pending.kind === 'self' && !p.riichi && !riichiMode && a.recommend != null && discardableSet().has(a.recommend)) {
+        // 同じ種類の牌が複数あれば、画面で一番右のものに印を付ける
+        recommendId = a.recommend;
+      }
+      if (riichiMode) text = 'リーチするなら、光っている牌から1枚ポイするピヨ！';
+      else if (p.riichi && pending && pending.opts && pending.opts.canTsumo) text = 'ツモでアガれるピヨ！『ツモ』を押すピヨ〜！';
+    }
+    $('#tutorTarget').textContent = target;
+    $('#tutorText').textContent = text;
   }
 
   function renderHint() {
@@ -2027,6 +2474,11 @@ button { font-family: inherit; touch-action: manipulation; }
     f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
   }
 
+  function actFx(seat, action, text) {
+    if (MODE === 'neon') cutin(text, CHARS[seat].color);
+    else M().actionFx(CHARS[seat], action, portrait(seat, 'focus'));
+  }
+
   function onEvent(type, d) {
     if (type === 'start') {
       resultShown = false;
@@ -2036,19 +2488,19 @@ button { font-family: inherit; touch-action: manipulation; }
     }
     if (type === 'draw') { if (d.seat === 0) Sound.sfx('draw'); }
     if (type === 'discard') {
-      if (d.riichi) { say(d.seat, 'riichi'); cutin('リーチ', CHARS[d.seat].color); Sound.sfx('riichi'); }
+      if (d.riichi) { say(d.seat, 'riichi'); actFx(d.seat, 'riichi', 'リーチ'); Sound.sfx('riichi'); }
       else Sound.sfx('discard');
     }
     if (type === 'call') {
       const key = d.type === 'chi' ? 'chi' : d.type === 'pon' ? 'pon' : 'kan';
       say(d.seat, key);
-      cutin({ chi: 'チー', pon: 'ポン', kan: 'カン' }[key], CHARS[d.seat].color);
+      actFx(d.seat, key, { chi: 'チー', pon: 'ポン', kan: 'カン' }[key]);
       Sound.sfx('call');
     }
     if (type === 'end') {
       if (d.type === 'win') {
         say(d.seat, d.isTsumo ? 'tsumo' : 'ron');
-        cutin(d.isTsumo ? 'ツモ' : 'ロン', CHARS[d.seat].color);
+        actFx(d.seat, d.isTsumo ? 'tsumo' : 'ron', d.isTsumo ? 'ツモ' : 'ロン');
         Sound.sfx('win');
         if (agents[d.seat] && agents[d.seat].mood !== undefined) agents[d.seat].mood = 'smile';
         if (!d.isTsumo && agents[d.from] && agents[d.from].mood !== undefined) agents[d.from].mood = 'worried';
@@ -2059,7 +2511,7 @@ button { font-family: inherit; touch-action: manipulation; }
         for (let s = 1; s < 4; s++) if (agents[s]) agents[s].mood = d.tenpai[s] ? 'smile' : 'worried';
       }
       renderAll();
-      setTimeout(() => showResult(d), (AUTO ? 300 : 1700) / SPEED);
+      setTimeout(() => showResult(d), (AUTO ? 300 : (MODE === 'neon' ? 1700 : 2300)) / SPEED);
       return;
     }
     renderAll();
@@ -2105,6 +2557,16 @@ button { font-family: inherit; touch-action: manipulation; }
       return `<tr><td>${names[s]}</td><td style="text-align:right">${d.scores[s].toLocaleString()}</td>` +
         `<td style="text-align:right" class="${dl > 0 ? 'plus' : dl < 0 ? 'minus' : ''}">${dl > 0 ? '+' : ''}${dl ? dl.toLocaleString() : '±0'}</td></tr>`;
     }).join('') + '</table>';
+    if (d.type === 'win' && d.seat !== 0 && CHARS[d.seat].monster) {
+      h += `<div class="piyoko-comment" style="background:#0f172a;color:${CHARS[d.seat].color};box-shadow:0 0 0 2px ${CHARS[d.seat].color}">${CHARS[d.seat].emoji} ${CHARS[d.seat].name}：「${CHARS[d.seat].lines.ron}」</div>`;
+    }
+    if (MODE === 'piyoko') {
+      let c;
+      if (d.type === 'win' && d.seat === 0) c = d.res.lucky ? '形はバッチリ！今回は役がなかったから「練習ラッキーアガリ」ピヨ。次は役（リーチ・断么九・役牌）も作ってみるピヨ！' : `大成功ピヨ〜！『${d.res.yaku.filter((y) => y.name !== 'ドラ' && y.name !== '裏ドラ').map((y) => y.name).join('・')}』でアガれたね！`;
+      else if (d.type === 'win') c = `ドンマイピヨ！相手は『${d.res.yaku.map((y) => y.name).join('・')}』を作ってたピヨ。次はもっと早くテンパイを目指そう！`;
+      else c = d.tenpai[0] ? '流局ピヨ。テンパイしてたから点数をもらえたピヨ！' : '流局ピヨ。次は「🐣ポイ!」の牌を捨てて、早めにテンパイしようピヨ！';
+      h += `<div class="piyoko-comment">🐣 ひよこ先生：${c}</div>`;
+    }
     box.innerHTML = h;
     $('#result').classList.add('open');
   }
@@ -2114,26 +2576,51 @@ button { font-family: inherit; touch-action: manipulation; }
     $('#result').classList.remove('open');
     $('#btnShowResult').style.display = 'none';
     setPaused(false);
-    pending = null; selected = null; riichiMode = false;
+    pending = null; selected = null; riichiMode = false; teacher = null;
+    document.body.classList.toggle('mode-piyoko', MODE === 'piyoko');
+    // 席ごとのキャラを決める
+    if (MODE === 'neon') CHARS = NEON_CHARS.slice();
+    else {
+      const lv = MODE === 'piyoko' ? [1, 1, 1] : [1, 2, 3].map((i) => Number($('#lv' + i).value));
+      CHARS = [NEON_CHARS[0]].concat(M().pickMonsters(lv));
+    }
+    buildPanels();
     agents = [AUTO ? new MJCpuAgent(0, 'attack', { delay: 0 }) : new HumanAgent()];
     for (let s = 1; s < 4; s++) {
-      const a = new MJCpuAgent(s, CHARS[s].persona, { delay: (AUTO ? 30 : 560) / SPEED, onSay: (seat, key) => say(seat, key) });
+      const c = CHARS[s];
+      const lvOpts = c.lv ? M().LEVELS[c.lv] : {};
+      const a = new MJCpuAgent(s, c.persona, { ...lvOpts, delay: (AUTO ? 30 : 560) / SPEED, onSay: (seat, key) => say(seat, key) });
       const base = a.wait.bind(a);
       a.wait = async () => { await base(); await waitUnpaused(); }; // 一時停止中はCPUも止まる
       agents.push(a);
     }
-    game = new MJGame({ agents, onEvent, seed: params.has('seed') ? Number(params.get('seed')) : undefined });
+    game = new MJGame({ agents, onEvent, seed: params.has('seed') ? Number(params.get('seed')) : undefined,
+      luckySeats: MODE === 'piyoko' ? [0] : [] });
     window.__game = game;
-    game.run();
+    if (MODE === 'neon' || AUTO) { game.run(); return; }
+    showEncounter(() => game.run());
   }
 
-  function buildDOM() {
-    // 卓のレイヤー（4家ぶん。回転させて各家の向きに）
-    let layers = '';
-    for (let s = 0; s < 4; s++) {
-      layers += `<div class="layer" id="layer${s}"><div class="river"></div><div class="edge"></div><div class="seatlabel"></div></div>`;
-    }
-    $('#table').innerHTML = `<div id="center"></div>${layers}<div id="core"></div><div id="cutin"></div>`;
+  // 魔物の登場（タップか3秒で開始）
+  let encDone = null, encTimer = null;
+  function showEncounter(cb) {
+    $('#encList').innerHTML = [2, 3, 1].map((s, i) => {
+      const c = CHARS[s];
+      return `<div style="--pc:${c.color};animation-delay:${i * 0.3}s"><img src="${portrait(s)}" alt=""><div class="n">${c.name}</div>` +
+        `<div class="r">${c.region}・${c.type}</div><div class="l">「${c.lines.start}」</div></div>`;
+    }).join('');
+    $('#encounter').classList.add('open');
+    encDone = cb;
+    [0, 1, 2].forEach((i) => setTimeout(() => Sound.sfx('call'), i * 300));
+    clearTimeout(encTimer); encTimer = setTimeout(endEncounter, 3200 / SPEED);
+  }
+  function endEncounter() {
+    clearTimeout(encTimer);
+    $('#encounter').classList.remove('open');
+    if (encDone) { const cb = encDone; encDone = null; cb(); }
+  }
+
+  function buildPanels() {
     for (let s = 0; s < 4; s++) {
       const c = CHARS[s];
       const el = $(`#panel${s}`);
@@ -2143,6 +2630,35 @@ button { font-family: inherit; touch-action: manipulation; }
         `<div class="sc">25,000</div></div>` + (s === 0 ? '<div id="waitinfo"></div>' : '');
       $(`#bubble${s}`).style.setProperty('--pc', c.color);
     }
+  }
+
+  function selectMode(m) {
+    MODE = m;
+    try { localStorage.setItem('tg.355.mode', m); } catch (_) {}
+    document.querySelectorAll('#mtabs button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+    ['piyoko', 'monster', 'neon'].forEach((k) => $('#mp-' + k).classList.toggle('on', k === m));
+  }
+
+  function buildDOM() {
+    // 卓のレイヤー（4家ぶん。回転させて各家の向きに）
+    let layers = '';
+    for (let s = 0; s < 4; s++) {
+      layers += `<div class="layer" id="layer${s}"><div class="river"></div><div class="edge"></div><div class="seatlabel"></div></div>`;
+    }
+    $('#table').innerHTML = `<div id="center"></div>${layers}<div id="core"></div><div id="cutin"></div>`;
+    buildPanels();
+    // モード選択とレベル
+    document.querySelectorAll('#mtabs button').forEach((b) => b.addEventListener('click', () => { selectMode(b.dataset.mode); Sound.sfx('select'); }));
+    for (let i = 1; i <= 3; i++) {
+      const upd = () => {
+        const lv = Number($('#lv' + i).value);
+        $('#lvl' + i).textContent = M().LEVELS[lv].label + ' ' + M().MONSTERS.filter((m) => m.lv === lv).map((m) => m.emoji).join('');
+      };
+      $('#lv' + i).addEventListener('input', upd); upd();
+    }
+    selectMode(MODE);
+    $('#encounter').addEventListener('click', endEncounter);
+    M().initFx();
     // スタート画面のキャラ紹介
     $('#who').innerHTML = [2, 3, 1].map((s) => `<div style="--pc:${CHARS[s].color}"><img src="${portrait(s, 'normal')}" alt="">${CHARS[s].name}<br><span style="color:${CHARS[s].color}">${CHARS[s].type}</span></div>`).join('');
   }

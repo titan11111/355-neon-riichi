@@ -8,6 +8,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#05060f">
 <title>NEON RIICHI — ネオン立直麻雀</title>
+<meta property="og:title" content="NEON RIICHI — ネオン立直麻雀">
+<meta property="og:description" content="スマホ・PCのブラウザで遊べる無料ゲームです。インストール不要！">
+<meta property="og:url" content="https://titan11111.github.io/355-neon-riichi/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="fc-ios-controller.css">
 <style>/*__CSS__*/</style>
 </head>
@@ -17,13 +22,27 @@
   <div class="card" style="text-align:center">
     <div class="logo">NEON RIICHI</div>
     <p style="margin:2px 0 0;font-weight:800;color:#c4b5fd">ネオン立直麻雀 ― 東1局一本勝負</p>
-    <div class="who" id="who"></div>
-    <p>あなたは東家（親）。25000点持ちで、和了か流局で終わります。<br>牌は<b>1回タップで選択、もう一度タップ（または上にスワイプ）で捨てる</b>。</p>
+    <div class="mtabs" id="mtabs">
+      <button data-mode="piyoko">🐣 ピヨピヨ<small>はじめて・解説つき</small></button>
+      <button data-mode="monster">😈 魔物バトル<small>Lv.1〜5の魔物と対戦</small></button>
+      <button data-mode="neon">🌃 ネオン雀荘<small>本格ルールの3人と</small></button>
+    </div>
+    <div class="mpanel" id="mp-piyoko">
+      <p><b>ひよこ先生</b>が、あなたの手牌を本物の計算（あと何枚でテンパイ・待ち・良い牌の残り枚数）で解説。捨てるとよい牌に「🐣ポイ!」が付きます。相手はLv.1の魔物。<br>役がなくても形ができればアガれる<b>練習ラッキーアガリ</b>つき。</p>
+    </div>
+    <div class="mpanel" id="mp-monster">
+      <div class="lvrow"><span>右（下家）</span><input type="range" min="1" max="5" value="2" id="lv1"><b id="lvl1"></b></div>
+      <div class="lvrow"><span>上（対面）</span><input type="range" min="1" max="5" value="3" id="lv2"><b id="lvl2"></b></div>
+      <div class="lvrow"><span>左（上家）</span><input type="range" min="1" max="5" value="2" id="lv3"><b id="lvl3"></b></div>
+      <p class="credit">毎局、レベルに合った魔物がランダムに登場（全31体）。Lv.5は神話のボス級。ルールは本格（役なし和了不可）。</p>
+    </div>
+    <div class="mpanel" id="mp-neon"><div class="who" id="who"></div></div>
+    <p style="margin:6px 0 0">あなたは東家（親）・25000点・東1局一本勝負。牌は<b>タップで選択→もう一度タップ（上スワイプ）で捨てる</b>。</p>
+    <p class="credit">ボイス：VOICEVOX:春日部つむぎ／VOICEVOX:麒ヶ島宗麟／VOICEVOX:No.7／VOICEVOX:剣崎雌雄　キャラクター画像：AI生成（本作オリジナル）　魔物の声：端末の読み上げ</p>
     <div class="cbtns">
       <button class="cbtn" id="btnStart">対局開始（音声ON）</button>
       <button class="cbtn sec" id="btnStartMute">音なしで開始</button>
     </div>
-    <p class="credit">ボイス：VOICEVOX:春日部つむぎ／VOICEVOX:麒ヶ島宗麟／VOICEVOX:No.7／VOICEVOX:剣崎雌雄　キャラクター画像：AI生成（本作オリジナル）</p>
   </div>
 </div>
 
@@ -62,6 +81,7 @@
 
     <div id="actions"></div>
     <div id="hint"></div>
+    <div id="tutor"><div class="pi">🐣</div><div class="tx"><span class="tg" id="tutorTarget"></span><span id="tutorText"></span></div></div>
     <div id="hand"></div>
     <div id="flash"></div>
   </div>
@@ -115,12 +135,31 @@
   </div>
 </div>
 
+<div class="modal" id="encounter">
+  <div class="card" style="text-align:center" id="encCard">
+    <h2>⚔️ 対戦相手があらわれた！</h2>
+    <div id="encList" class="enc"></div>
+    <p class="credit">タップでスタート</p>
+  </div>
+</div>
+
+<canvas id="fx-canvas"></canvas>
+<div id="mcut" class="hide">
+  <div id="mcut-speed"></div>
+  <div id="mcut-flash"></div>
+  <div id="mcut-wrap"><div id="mcut-band">
+    <div id="mcut-av"></div>
+    <div class="mtxt"><div id="mcut-name"></div><div id="mcut-act"></div><div id="mcut-line"></div></div>
+  </div></div>
+</div>
+
 <div id="rotate"><div class="ph"></div>iPhoneを横向きにしてね</div>
 
 <script>/*__ASSETS__*/</script>
 <script>/*__RULES__*/</script>
 <script>/*__GAME__*/</script>
 <script>/*__AI__*/</script>
+<script>/*__MODES__*/</script>
 <script>/*__UI__*/</script>
 <script type="module">
   // 共通部品（正本 titans-ui Controls からコピーした fc-ios-controller）を参照

@@ -14,7 +14,7 @@
 
   /* ---------------- キャラクター ---------------- */
   // 席: 0=あなた(東・親) 1=下家(右) 2=対面(上) 3=上家(左)
-  const CHARS = [
+  const NEON_CHARS = [
     { id: 'player', name: 'あなた', type: 'プレイヤー', color: '#22d3ee', voice: 'player' },
     { id: 'hikaru', name: '朝霧 ヒカル', type: '攻撃型（速攻）', persona: 'attack', color: '#fb923c',
       lines: { start: 'いくよ！今日も攻めるからね！', riichi: 'リーチ！いくよ！', pon: 'ポン！', chi: 'チー！', kan: 'カン！',
@@ -26,12 +26,18 @@
       lines: { start: '大きく狙おう。安い手には興味ないの。', riichi: 'リーチ。大きく狙うわ。', pon: 'ポン。', chi: 'チー。', kan: 'カン。',
         ron: 'ロン。高いわよ。', tsumo: 'ツモ。いただくわ。', aim: 'ふふ、大きく狙おう。', dealin: 'やるわね。' } },
   ];
-  CHARS[0].lines = { riichi: 'リーチ！', pon: 'ポン！', chi: 'チー！', kan: 'カン！', ron: 'ロン！', tsumo: 'ツモ！' };
+  NEON_CHARS[0].lines = { riichi: 'リーチ！', pon: 'ポン！', chi: 'チー！', kan: 'カン！', ron: 'ロン！', tsumo: 'ツモ！' };
+  let CHARS = NEON_CHARS.slice();
+  // モード：piyoko（ひよこ先生つき・Lv.1魔物・救済あり）／monster（魔物バトル Lv.1〜5）／neon（本格ネオン雀荘）
+  let MODE = 'piyoko';
+  try { MODE = localStorage.getItem('tg.355.mode') || 'piyoko'; } catch (_) {}
+  const M = () => window.NeonModes;
   const SEAT_LABEL = ['自分', '下家', '対面', '上家'];
   const LAYER_ROT = [0, -90, 180, 90];
 
   function portrait(seat, mood) {
     const c = CHARS[seat];
+    if (c.monster) return M().monsterPortrait(c.monster);
     const key = seat === 0 ? 'player_normal' : `${c.id}_${mood || 'normal'}`;
     return A.chars[key] || A.chars[`${c.id}_normal`] || '';
   }
@@ -100,7 +106,7 @@
         src.onended = () => { if (this.current === src) this.current = null; };
       } else if (window.speechSynthesis && text) {
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ja-JP'; u.rate = 1.15; u.pitch = [1, 1.3, 0.8, 1.1][seat];
+        u.lang = 'ja-JP'; u.rate = 1.15; u.pitch = CHARS[seat].voicePitch || [1, 1.3, 0.8, 1.1][seat];
         speechSynthesis.speak(u);
       }
     },
@@ -205,10 +211,10 @@
     SVGC[k] = `<svg viewBox="0 0 60 84" preserveAspectRatio="none">${g}</svg>`;
     return SVGC[k];
   }
-  function tileHTML(k, size, extra = '', attrs = '') {
+  function tileHTML(k, size, extra = '', attrs = '', inner = '') {
     if (k === null) return `<div class="tile back ${size} ${extra}" ${attrs}></div>`;
     if (extra.includes('side')) return `<div class="tile ${size} ${extra}" ${attrs}><div class="rot">${faceSVG(k)}</div></div>`;
-    return `<div class="tile ${size} ${extra}" ${attrs}>${faceSVG(k)}</div>`;
+    return `<div class="tile ${size} ${extra}" ${attrs}>${faceSVG(k)}${inner}</div>`;
   }
   function meldHTML(m, ownerSeat, size) {
     // 鳴いた牌は、どの家から取ったかが分かるように横向き
@@ -338,6 +344,7 @@
   /* ---------------- 描画 ---------------- */
   function renderAll() {
     if (!game) return;
+    updateTutor();
     renderTable(); renderPanels(); renderHand(); renderActions(); renderInfo(); renderHint();
   }
 
@@ -425,7 +432,7 @@
       if (selected === id) cls += ' sel';
       if (myTurn && !ok.has(id)) cls += ' dim';
       if (myTurn && riichiMode && ok.has(id)) cls += ' ok';
-      return tileHTML(kindOf(id), 'h', cls, `data-id="${id}"`);
+      return tileHTML(kindOf(id), 'h', cls, `data-id="${id}"`, id === recommendId ? '<span class="poi">🐣ポイ!</span>' : '');
     }).join('');
   }
 
@@ -463,6 +470,32 @@
       }
       box.appendChild(btn('パス', 'pass', () => finishReact({ type: 'pass' })));
     }
+  }
+
+  // ひよこ先生：本物のシャンテン数・待ち・受け入れ枚数で解説（ピヨピヨモードのみ）
+  let recommendId = null;
+  let teacher = null;
+  function updateTutor() {
+    recommendId = null;
+    if (MODE !== 'piyoko' || !game || game.over) return;
+    if (!teacher) teacher = new MJCpuAgent(0, 'attack');
+    const p = game.players[0];
+    let text = '', target = '';
+    if (pending && pending.kind === 'react') {
+      text = M().callAdvice(pending.opts);
+      target = 'チャンス！';
+    } else {
+      const a = M().tutorAdvice(game, teacher);
+      text = a.text; target = 'ねらい目：' + a.target;
+      if (pending && pending.kind === 'self' && !p.riichi && !riichiMode && a.recommend != null && discardableSet().has(a.recommend)) {
+        // 同じ種類の牌が複数あれば、画面で一番右のものに印を付ける
+        recommendId = a.recommend;
+      }
+      if (riichiMode) text = 'リーチするなら、光っている牌から1枚ポイするピヨ！';
+      else if (p.riichi && pending && pending.opts && pending.opts.canTsumo) text = 'ツモでアガれるピヨ！『ツモ』を押すピヨ〜！';
+    }
+    $('#tutorTarget').textContent = target;
+    $('#tutorText').textContent = text;
   }
 
   function renderHint() {
@@ -509,6 +542,11 @@
     f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
   }
 
+  function actFx(seat, action, text) {
+    if (MODE === 'neon') cutin(text, CHARS[seat].color);
+    else M().actionFx(CHARS[seat], action, portrait(seat, 'focus'));
+  }
+
   function onEvent(type, d) {
     if (type === 'start') {
       resultShown = false;
@@ -518,19 +556,19 @@
     }
     if (type === 'draw') { if (d.seat === 0) Sound.sfx('draw'); }
     if (type === 'discard') {
-      if (d.riichi) { say(d.seat, 'riichi'); cutin('リーチ', CHARS[d.seat].color); Sound.sfx('riichi'); }
+      if (d.riichi) { say(d.seat, 'riichi'); actFx(d.seat, 'riichi', 'リーチ'); Sound.sfx('riichi'); }
       else Sound.sfx('discard');
     }
     if (type === 'call') {
       const key = d.type === 'chi' ? 'chi' : d.type === 'pon' ? 'pon' : 'kan';
       say(d.seat, key);
-      cutin({ chi: 'チー', pon: 'ポン', kan: 'カン' }[key], CHARS[d.seat].color);
+      actFx(d.seat, key, { chi: 'チー', pon: 'ポン', kan: 'カン' }[key]);
       Sound.sfx('call');
     }
     if (type === 'end') {
       if (d.type === 'win') {
         say(d.seat, d.isTsumo ? 'tsumo' : 'ron');
-        cutin(d.isTsumo ? 'ツモ' : 'ロン', CHARS[d.seat].color);
+        actFx(d.seat, d.isTsumo ? 'tsumo' : 'ron', d.isTsumo ? 'ツモ' : 'ロン');
         Sound.sfx('win');
         if (agents[d.seat] && agents[d.seat].mood !== undefined) agents[d.seat].mood = 'smile';
         if (!d.isTsumo && agents[d.from] && agents[d.from].mood !== undefined) agents[d.from].mood = 'worried';
@@ -541,7 +579,7 @@
         for (let s = 1; s < 4; s++) if (agents[s]) agents[s].mood = d.tenpai[s] ? 'smile' : 'worried';
       }
       renderAll();
-      setTimeout(() => showResult(d), (AUTO ? 300 : 1700) / SPEED);
+      setTimeout(() => showResult(d), (AUTO ? 300 : (MODE === 'neon' ? 1700 : 2300)) / SPEED);
       return;
     }
     renderAll();
@@ -587,6 +625,16 @@
       return `<tr><td>${names[s]}</td><td style="text-align:right">${d.scores[s].toLocaleString()}</td>` +
         `<td style="text-align:right" class="${dl > 0 ? 'plus' : dl < 0 ? 'minus' : ''}">${dl > 0 ? '+' : ''}${dl ? dl.toLocaleString() : '±0'}</td></tr>`;
     }).join('') + '</table>';
+    if (d.type === 'win' && d.seat !== 0 && CHARS[d.seat].monster) {
+      h += `<div class="piyoko-comment" style="background:#0f172a;color:${CHARS[d.seat].color};box-shadow:0 0 0 2px ${CHARS[d.seat].color}">${CHARS[d.seat].emoji} ${CHARS[d.seat].name}：「${CHARS[d.seat].lines.ron}」</div>`;
+    }
+    if (MODE === 'piyoko') {
+      let c;
+      if (d.type === 'win' && d.seat === 0) c = d.res.lucky ? '形はバッチリ！今回は役がなかったから「練習ラッキーアガリ」ピヨ。次は役（リーチ・断么九・役牌）も作ってみるピヨ！' : `大成功ピヨ〜！『${d.res.yaku.filter((y) => y.name !== 'ドラ' && y.name !== '裏ドラ').map((y) => y.name).join('・')}』でアガれたね！`;
+      else if (d.type === 'win') c = `ドンマイピヨ！相手は『${d.res.yaku.map((y) => y.name).join('・')}』を作ってたピヨ。次はもっと早くテンパイを目指そう！`;
+      else c = d.tenpai[0] ? '流局ピヨ。テンパイしてたから点数をもらえたピヨ！' : '流局ピヨ。次は「🐣ポイ!」の牌を捨てて、早めにテンパイしようピヨ！';
+      h += `<div class="piyoko-comment">🐣 ひよこ先生：${c}</div>`;
+    }
     box.innerHTML = h;
     $('#result').classList.add('open');
   }
@@ -596,26 +644,51 @@
     $('#result').classList.remove('open');
     $('#btnShowResult').style.display = 'none';
     setPaused(false);
-    pending = null; selected = null; riichiMode = false;
+    pending = null; selected = null; riichiMode = false; teacher = null;
+    document.body.classList.toggle('mode-piyoko', MODE === 'piyoko');
+    // 席ごとのキャラを決める
+    if (MODE === 'neon') CHARS = NEON_CHARS.slice();
+    else {
+      const lv = MODE === 'piyoko' ? [1, 1, 1] : [1, 2, 3].map((i) => Number($('#lv' + i).value));
+      CHARS = [NEON_CHARS[0]].concat(M().pickMonsters(lv));
+    }
+    buildPanels();
     agents = [AUTO ? new MJCpuAgent(0, 'attack', { delay: 0 }) : new HumanAgent()];
     for (let s = 1; s < 4; s++) {
-      const a = new MJCpuAgent(s, CHARS[s].persona, { delay: (AUTO ? 30 : 560) / SPEED, onSay: (seat, key) => say(seat, key) });
+      const c = CHARS[s];
+      const lvOpts = c.lv ? M().LEVELS[c.lv] : {};
+      const a = new MJCpuAgent(s, c.persona, { ...lvOpts, delay: (AUTO ? 30 : 560) / SPEED, onSay: (seat, key) => say(seat, key) });
       const base = a.wait.bind(a);
       a.wait = async () => { await base(); await waitUnpaused(); }; // 一時停止中はCPUも止まる
       agents.push(a);
     }
-    game = new MJGame({ agents, onEvent, seed: params.has('seed') ? Number(params.get('seed')) : undefined });
+    game = new MJGame({ agents, onEvent, seed: params.has('seed') ? Number(params.get('seed')) : undefined,
+      luckySeats: MODE === 'piyoko' ? [0] : [] });
     window.__game = game;
-    game.run();
+    if (MODE === 'neon' || AUTO) { game.run(); return; }
+    showEncounter(() => game.run());
   }
 
-  function buildDOM() {
-    // 卓のレイヤー（4家ぶん。回転させて各家の向きに）
-    let layers = '';
-    for (let s = 0; s < 4; s++) {
-      layers += `<div class="layer" id="layer${s}"><div class="river"></div><div class="edge"></div><div class="seatlabel"></div></div>`;
-    }
-    $('#table').innerHTML = `<div id="center"></div>${layers}<div id="core"></div><div id="cutin"></div>`;
+  // 魔物の登場（タップか3秒で開始）
+  let encDone = null, encTimer = null;
+  function showEncounter(cb) {
+    $('#encList').innerHTML = [2, 3, 1].map((s, i) => {
+      const c = CHARS[s];
+      return `<div style="--pc:${c.color};animation-delay:${i * 0.3}s"><img src="${portrait(s)}" alt=""><div class="n">${c.name}</div>` +
+        `<div class="r">${c.region}・${c.type}</div><div class="l">「${c.lines.start}」</div></div>`;
+    }).join('');
+    $('#encounter').classList.add('open');
+    encDone = cb;
+    [0, 1, 2].forEach((i) => setTimeout(() => Sound.sfx('call'), i * 300));
+    clearTimeout(encTimer); encTimer = setTimeout(endEncounter, 3200 / SPEED);
+  }
+  function endEncounter() {
+    clearTimeout(encTimer);
+    $('#encounter').classList.remove('open');
+    if (encDone) { const cb = encDone; encDone = null; cb(); }
+  }
+
+  function buildPanels() {
     for (let s = 0; s < 4; s++) {
       const c = CHARS[s];
       const el = $(`#panel${s}`);
@@ -625,6 +698,35 @@
         `<div class="sc">25,000</div></div>` + (s === 0 ? '<div id="waitinfo"></div>' : '');
       $(`#bubble${s}`).style.setProperty('--pc', c.color);
     }
+  }
+
+  function selectMode(m) {
+    MODE = m;
+    try { localStorage.setItem('tg.355.mode', m); } catch (_) {}
+    document.querySelectorAll('#mtabs button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+    ['piyoko', 'monster', 'neon'].forEach((k) => $('#mp-' + k).classList.toggle('on', k === m));
+  }
+
+  function buildDOM() {
+    // 卓のレイヤー（4家ぶん。回転させて各家の向きに）
+    let layers = '';
+    for (let s = 0; s < 4; s++) {
+      layers += `<div class="layer" id="layer${s}"><div class="river"></div><div class="edge"></div><div class="seatlabel"></div></div>`;
+    }
+    $('#table').innerHTML = `<div id="center"></div>${layers}<div id="core"></div><div id="cutin"></div>`;
+    buildPanels();
+    // モード選択とレベル
+    document.querySelectorAll('#mtabs button').forEach((b) => b.addEventListener('click', () => { selectMode(b.dataset.mode); Sound.sfx('select'); }));
+    for (let i = 1; i <= 3; i++) {
+      const upd = () => {
+        const lv = Number($('#lv' + i).value);
+        $('#lvl' + i).textContent = M().LEVELS[lv].label + ' ' + M().MONSTERS.filter((m) => m.lv === lv).map((m) => m.emoji).join('');
+      };
+      $('#lv' + i).addEventListener('input', upd); upd();
+    }
+    selectMode(MODE);
+    $('#encounter').addEventListener('click', endEncounter);
+    M().initFx();
     // スタート画面のキャラ紹介
     $('#who').innerHTML = [2, 3, 1].map((s) => `<div style="--pc:${CHARS[s].color}"><img src="${portrait(s, 'normal')}" alt="">${CHARS[s].name}<br><span style="color:${CHARS[s].color}">${CHARS[s].type}</span></div>`).join('');
   }

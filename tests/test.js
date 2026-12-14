@@ -65,6 +65,14 @@ console.log('■ 和了判定・役なし拒否');
   check('和了形でない14枚は不可', R.isAgari(R.countsOf(ids('1234m567p789s1355s')), 0) === false);
 }
 
+{
+  const closed = ids('123m456p789s345m22s');
+  const winId = closed.find((x) => R.kindOf(x) === K('4m'));
+  const off = R.evaluateHand(closed, [], winId, { ...base, isTsumo: false });
+  const on = R.evaluateHand(closed, [], winId, { ...base, isTsumo: false, lucky: true });
+  check('ピヨピヨ救済：通常は役なし拒否のまま', off === null);
+  check('ピヨピヨ救済：lucky時のみ1翻30符で和了可', on && on.lucky && on.han === 1 && on.fu === 30, on);
+}
 console.log('■ 代表的な点数計算');
 {
   // 親 門前ツモのみ 嵌張 30符1翻 → 500オール
