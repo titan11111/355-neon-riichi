@@ -1,0 +1,724 @@
+/* =========================================================
+ * NEON RIICHI — ui.js
+ * 描画・操作・音声・演出。ルール判定は rules.js / game.js に任せる。
+ * ========================================================= */
+(function () {
+  'use strict';
+  const R = window.MJRules;
+  const A = window.NEON_ASSETS || { chars: {}, voices: {} };
+  const { kindOf, kindName } = R;
+  const $ = (s) => document.querySelector(s);
+  const params = new URLSearchParams(location.search);
+  const AUTO = params.has('auto');
+  const SPEED = Number(params.get('speed') || 1);
+
+  /* ---------------- キャラクター ---------------- */
+  // 席: 0=あなた(東・親) 1=下家(右) 2=対面(上) 3=上家(左)
+  const CHARS = [
+    { id: 'player', name: 'あなた', type: 'プレイヤー', color: '#22d3ee', voice: 'player' },
+    { id: 'hikaru', name: '朝霧 ヒカル', type: '攻撃型（速攻）', persona: 'attack', color: '#fb923c',
+      lines: { start: 'いくよ！今日も攻めるからね！', riichi: 'リーチ！いくよ！', pon: 'ポン！', chi: 'チー！', kan: 'カン！',
+        ron: 'ロン！もらった！', tsumo: 'ツモ！一気にいくよ！', push: '怖くないよ、押していくよ！', dealin: 'うそっ、それ当たり！？' } },
+    { id: 'soichiro', name: '鷹野 宗一郎', type: '守備型（堅実）', persona: 'defense', color: '#2dd4bf',
+      lines: { start: '慎重に参ろう。', riichi: 'リーチ。', pon: 'ポン。', chi: 'チー。', kan: 'カン。',
+        ron: 'ロン。失礼。', tsumo: 'ツモ。慎重に、だ。', fold: 'ここは慎重に、降りるとしよう。', dealin: 'むう、読み違えたか。' } },
+    { id: 'mira', name: '月島 ミラ', type: '高打点型（大物狙い）', persona: 'value', color: '#c084fc',
+      lines: { start: '大きく狙おう。安い手には興味ないの。', riichi: 'リーチ。大きく狙うわ。', pon: 'ポン。', chi: 'チー。', kan: 'カン。',
+        ron: 'ロン。高いわよ。', tsumo: 'ツモ。いただくわ。', aim: 'ふふ、大きく狙おう。', dealin: 'やるわね。' } },
+  ];
+  CHARS[0].lines = { riichi: 'リーチ！', pon: 'ポン！', chi: 'チー！', kan: 'カン！', ron: 'ロン！', tsumo: 'ツモ！' };
+  const SEAT_LABEL = ['自分', '下家', '対面', '上家'];
+  const LAYER_ROT = [0, -90, 180, 90];
+
+  function portrait(seat, mood) {
+    const c = CHARS[seat];
+    const key = seat === 0 ? 'player_normal' : `${c.id}_${mood || 'normal'}`;
+    return A.chars[key] || A.chars[`${c.id}_normal`] || '';
+  }
+
+  /* ---------------- 音（効果音は合成・ボイスは差し替え可能） ---------------- */
+  // ボイスは NEON_ASSETS.voices["neon_<キャラID>_<セリフキー>"] を使う。
+  // 素材がないセリフは、端末の日本語読み上げ（speechSynthesis）で代用する。
+  const Sound = {
+    ctx: null, buffers: {}, muted: false, current: null, unlocked: false, master: null,
+    async unlock() {
+      if (this.unlocked) return;
+      this.unlocked = true;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination);
+        // iOS: 無音を1回鳴らして音声を有効化
+        const b = this.ctx.createBuffer(1, 1, 22050); const s = this.ctx.createBufferSource();
+        s.buffer = b; s.connect(this.master); s.start(0);
+        await this.ctx.resume();
+        this.startAmbient();
+        for (const [k, url] of Object.entries(A.voices)) {
+          fetch(url).then((r) => r.arrayBuffer())
+            .then((ab) => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej)))
+            .then((buf) => { this.buffers[k] = buf; }).catch(() => {});
+        }
+      } catch (e) { /* 音が使えない環境でも対局は続ける */ }
+      if (window.speechSynthesis) { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {} }
+    },
+    // 環境音BGM：雨音＋低いネオンのうなり（ループ再生。音量は控えめ）
+    startAmbient() {
+      const c = this.ctx; const len = c.sampleRate * 4;
+      const buf = c.createBuffer(2, len, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch); let last = 0;
+        for (let i = 0; i < len; i++) {
+          last = last * 0.92 + (Math.random() * 2 - 1) * 0.08; // やわらかい雨音
+          const fade = Math.min(1, i / 2000, (len - i) / 2000);
+          d[i] = last * 2.2 * (0.6 + 0.4 * fade) + 0.05 * Math.sin((2 * Math.PI * 55 * i) / c.sampleRate) + 0.03 * Math.sin((2 * Math.PI * 82.5 * i) / c.sampleRate);
+        }
+      }
+      const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400;
+      const g = c.createGain(); g.gain.value = 0.18;
+      src.connect(f); f.connect(g); g.connect(this.master); src.start();
+      this.ambient = src;
+    },
+    setMuted(m) {
+      this.muted = m;
+      if (m) this.stopVoice();
+      if (this.master) this.master.gain.value = m ? 0 : 1;
+    },
+    stopVoice() {
+      if (this.current) { try { this.current.stop(); } catch (e) {} this.current = null; }
+      if (window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
+    },
+    voice(seat, key, text) {
+      if (this.muted || !this.unlocked) return;
+      this.stopVoice(); // 声は重ねない（新しいセリフが前のセリフを止める）
+      const buf = this.buffers[`neon_${CHARS[seat].id}_${key}`];
+      if (buf && this.ctx) {
+        const src = this.ctx.createBufferSource(); src.buffer = buf;
+        const g = this.ctx.createGain(); g.gain.value = 1.0;
+        src.connect(g); g.connect(this.master); src.start();
+        this.current = src;
+        src.onended = () => { if (this.current === src) this.current = null; };
+      } else if (window.speechSynthesis && text) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ja-JP'; u.rate = 1.15; u.pitch = [1, 1.3, 0.8, 1.1][seat];
+        speechSynthesis.speak(u);
+      }
+    },
+    tone(freq, t0, dur, type = 'sine', vol = 0.2) {
+      const c = this.ctx; const o = c.createOscillator(); const g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(this.master); o.start(t0); o.stop(t0 + dur + 0.02);
+    },
+    noise(t0, dur, vol, freq) {
+      const c = this.ctx; const n = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+      const d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const s = c.createBufferSource(); s.buffer = n;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2;
+      const g = c.createGain(); g.gain.value = vol;
+      s.connect(f); f.connect(g); g.connect(this.master); s.start(t0);
+    },
+    sfx(type) {
+      if (this.muted || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      try {
+        if (type === 'discard') { this.noise(t, 0.06, 0.6, 2600); this.tone(190, t, 0.09, 'triangle', 0.25); }
+        else if (type === 'draw') this.tone(880, t, 0.05, 'sine', 0.06);
+        else if (type === 'select') this.tone(1320, t, 0.04, 'sine', 0.06);
+        else if (type === 'call') { this.tone(660, t, 0.12, 'square', 0.08); this.tone(990, t + 0.08, 0.16, 'square', 0.08); }
+        else if (type === 'riichi') { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, t + i * 0.07, 0.35, 'sawtooth', 0.07)); this.noise(t, 0.3, 0.25, 5000); }
+        else if (type === 'win') {
+          [[523, 659, 784], [587, 740, 880], [659, 831, 988], [784, 988, 1175, 1568]].forEach((ch, i) =>
+            ch.forEach((f) => this.tone(f, t + i * 0.13, i === 3 ? 0.9 : 0.2, 'triangle', 0.09)));
+        } else if (type === 'draw-end') { this.tone(392, t, 0.3, 'triangle', 0.12); this.tone(330, t + 0.25, 0.5, 'triangle', 0.12); }
+      } catch (e) {}
+    },
+  };
+
+  /* ---------------- 牌の絵（SVG） ---------------- */
+  const SVGC = {};
+  const KAN = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  const COL = { r: '#c3202b', g: '#17804a', b: '#1d58b0', k: '#141c36' };
+  const serif = `font-family="Hiragino Mincho ProN, Yu Mincho, Noto Serif JP, serif" font-weight="900"`;
+  function pin(x, y, r, c) {
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${c}" stroke-width="${r * 0.28}"/>` +
+      `<circle cx="${x}" cy="${y}" r="${r * 0.5}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r * 0.18}" fill="#fff"/>`;
+  }
+  function stick(x, y, h, c, rot = 0) {
+    const w = 6.5;
+    return `<g transform="rotate(${rot} ${x} ${y})"><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="3" fill="${c}"/>` +
+      `<rect x="${x - w / 2}" y="${y - 1}" width="${w}" height="2" fill="#fff" opacity=".85"/>` +
+      `<rect x="${x - 1}" y="${y - h / 2 + 2}" width="2" height="${h - 4}" fill="#fff" opacity=".35"/></g>`;
+  }
+  function faceSVG(k) {
+    if (SVGC[k]) return SVGC[k];
+    let g = '';
+    if (k < 9) {
+      g = `<text x="30" y="36" text-anchor="middle" font-size="30" fill="${COL.k}" ${serif}>${KAN[k]}</text>` +
+        `<text x="30" y="72" text-anchor="middle" font-size="30" fill="${COL.r}" ${serif}>萬</text>`;
+    } else if (k < 18) {
+      const n = k - 8;
+      const L = {
+        1: [[30, 42, 19, COL.r]],
+        2: [[30, 23, 12, COL.g], [30, 61, 12, COL.b]],
+        3: [[16, 18, 10, COL.b], [30, 42, 10, COL.r], [44, 66, 10, COL.g]],
+        4: [[17, 23, 11, COL.b], [43, 23, 11, COL.g], [17, 61, 11, COL.g], [43, 61, 11, COL.b]],
+        5: [[16, 18, 9.5, COL.b], [44, 18, 9.5, COL.g], [30, 42, 9.5, COL.r], [16, 66, 9.5, COL.g], [44, 66, 9.5, COL.b]],
+        6: [[18, 15, 8.5, COL.g], [42, 15, 8.5, COL.g], [18, 44, 8.5, COL.r], [42, 44, 8.5, COL.r], [18, 68, 8.5, COL.r], [42, 68, 8.5, COL.r]],
+        7: [[14, 12, 7, COL.g], [30, 21, 7, COL.g], [46, 30, 7, COL.g], [18, 51, 8, COL.r], [42, 51, 8, COL.r], [18, 71, 8, COL.r], [42, 71, 8, COL.r]],
+        8: [[18, 12, 8, COL.b], [42, 12, 8, COL.b], [18, 32, 8, COL.b], [42, 32, 8, COL.b], [18, 52, 8, COL.b], [42, 52, 8, COL.b], [18, 72, 8, COL.b], [42, 72, 8, COL.b]],
+        9: [[13, 17, 7.6, COL.b], [30, 17, 7.6, COL.b], [47, 17, 7.6, COL.b], [13, 42, 7.6, COL.r], [30, 42, 7.6, COL.r], [47, 42, 7.6, COL.r], [13, 67, 7.6, COL.g], [30, 67, 7.6, COL.g], [47, 67, 7.6, COL.g]],
+      }[n];
+      g = L.map(([x, y, r, c]) => pin(x, y, r, c)).join('');
+      if (n === 1) g += `<circle cx="30" cy="42" r="14" fill="none" stroke="${COL.g}" stroke-width="2"/>`;
+    } else if (k < 27) {
+      const n = k - 17;
+      if (n === 1) {
+        g = `<ellipse cx="30" cy="48" rx="13" ry="18" fill="${COL.g}"/><circle cx="30" cy="25" r="9" fill="${COL.r}"/>` +
+          `<path d="M38 22 l9 -3 l-7 7z" fill="#e8a325"/><circle cx="33" cy="23" r="2" fill="#fff"/>` +
+          `<path d="M18 62 q12 16 24 0" stroke="${COL.b}" stroke-width="4" fill="none"/>`;
+      } else {
+        const G2 = COL.g, Rr = COL.r;
+        const L = {
+          2: [[30, 23, 26, G2], [30, 61, 26, G2]],
+          3: [[30, 23, 26, G2], [17, 61, 26, G2], [43, 61, 26, G2]],
+          4: [[17, 23, 26, G2], [43, 23, 26, G2], [17, 61, 26, G2], [43, 61, 26, G2]],
+          5: [[15, 21, 24, G2], [45, 21, 24, G2], [30, 42, 24, Rr], [15, 63, 24, G2], [45, 63, 24, G2]],
+          6: [[14, 23, 26, G2], [30, 23, 26, G2], [46, 23, 26, G2], [14, 61, 26, G2], [30, 61, 26, G2], [46, 61, 26, G2]],
+          7: [[30, 13, 18, Rr], [14, 42, 20, G2], [30, 42, 20, G2], [46, 42, 20, G2], [14, 70, 20, G2], [30, 70, 20, G2], [46, 70, 20, G2]],
+          8: [[11, 24, 26, G2, 0], [23, 24, 26, G2, 20], [37, 24, 26, G2, -20], [49, 24, 26, G2, 0],
+            [11, 60, 26, G2, 0], [23, 60, 26, G2, -20], [37, 60, 26, G2, 20], [49, 60, 26, G2, 0]],
+          9: [[14, 15, 20, G2], [30, 15, 20, Rr], [46, 15, 20, G2], [14, 42, 20, G2], [30, 42, 20, Rr], [46, 42, 20, G2], [14, 69, 20, G2], [30, 69, 20, Rr], [46, 69, 20, G2]],
+        }[n];
+        g = L.map(([x, y, h, c, rot]) => stick(x, y, h, c, rot || 0)).join('');
+      }
+    } else {
+      const h = k - 27;
+      if (h === 4) g = `<rect x="13" y="15" width="34" height="54" rx="4" fill="none" stroke="${COL.b}" stroke-width="4"/>`;
+      else {
+        const ch = ['東', '南', '西', '北', '', '發', '中'][h];
+        const c = h === 5 ? COL.g : h === 6 ? COL.r : COL.k;
+        g = `<text x="30" y="58" text-anchor="middle" font-size="44" fill="${c}" ${serif}>${ch}</text>`;
+      }
+    }
+    SVGC[k] = `<svg viewBox="0 0 60 84" preserveAspectRatio="none">${g}</svg>`;
+    return SVGC[k];
+  }
+  function tileHTML(k, size, extra = '', attrs = '') {
+    if (k === null) return `<div class="tile back ${size} ${extra}" ${attrs}></div>`;
+    if (extra.includes('side')) return `<div class="tile ${size} ${extra}" ${attrs}><div class="rot">${faceSVG(k)}</div></div>`;
+    return `<div class="tile ${size} ${extra}" ${attrs}>${faceSVG(k)}</div>`;
+  }
+  function meldHTML(m, ownerSeat, size) {
+    // 鳴いた牌は、どの家から取ったかが分かるように横向き
+    const rel = (m.from - ownerSeat + 4) % 4; // 1=下家 2=対面 3=上家
+    const ks = m.tiles.map(kindOf);
+    if (m.type === 'ankan') {
+      return `<div class="meld">${tileHTML(null, size)}${tileHTML(ks[1], size)}${tileHTML(ks[2], size)}${tileHTML(null, size)}</div>`;
+    }
+    const calledK = kindOf(m.called);
+    const rest = m.tiles.filter((x) => x !== m.called).map(kindOf);
+    const pos = rel === 3 ? 0 : rel === 2 ? 1 : rest.length; // 上家=左, 対面=中, 下家=右
+    const arr = rest.map((k) => tileHTML(k, size));
+    let side = tileHTML(calledK, size, 'side');
+    if (m.type === 'kakan') side = `<div style="display:flex;flex-direction:column;gap:1px">${tileHTML(calledK, size, 'side')}${tileHTML(calledK, size, 'side')}</div>`;
+    if (m.type === 'kakan') arr.splice(arr.length - 1, 1); // 加槓：横2枚重ね
+    arr.splice(pos, 0, side);
+    return `<div class="meld">${arr.join('')}</div>`;
+  }
+
+  /* ---------------- レイアウト（iPhone横・PC共通） ---------------- */
+  const STAGE_H = 700;
+  function safeInsets() {
+    const p = $('#safeprobe'); const cs = getComputedStyle(p);
+    return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+  }
+  function layout() {
+    const ins = safeInsets();
+    const vw = window.innerWidth - ins.l - ins.r;
+    const vh = window.innerHeight - ins.t - ins.b;
+    const W = Math.max(1280, Math.min(1720, Math.round((STAGE_H * vw) / vh)));
+    const S = Math.min(vw / W, vh / STAGE_H);
+    const st = $('#stage');
+    st.style.width = W + 'px';
+    st.style.left = ins.l + (vw - W * S) / 2 + 'px';
+    st.style.top = ins.t + (vh - STAGE_H * S) / 2 + 'px';
+    st.style.transform = `scale(${S})`;
+    $('#table').style.left = (W - 600) / 2 + 'px';
+    // 手牌（約832px）の右側に操作ボタンを置く
+    $('#actions').style.width = Math.max(200, Math.min(360, (W - 832) / 2 - 24)) + 'px';
+  }
+
+  /* ---------------- 状態 ---------------- */
+  let game = null, agents = [], pending = null, selected = null, riichiMode = false;
+  const bubbleTimers = {};
+  let resultShown = false;
+  let paused = false;
+  const waitUnpaused = async () => { while (paused) await new Promise((r) => setTimeout(r, 120)); };
+  function setPaused(v) {
+    if (!game || game.over) v = false;
+    paused = v;
+    $('#pause').classList.toggle('open', v);
+    $('#btnPause').textContent = v ? '再開' : '一時停止';
+    if (v) Sound.stopVoice();
+  }
+
+  /* ---------------- 人間の操作 ---------------- */
+  class HumanAgent {
+    selfAction(view, opts) {
+      return new Promise((resolve) => {
+        pending = { kind: 'self', opts, resolve };
+        selected = null; riichiMode = false;
+        const p = game.players[0];
+        // リーチ中：和了もカンもできないときは自動でツモ切り
+        if (p.riichi && !opts.canTsumo) {
+          renderAll();
+          setTimeout(async () => { await waitUnpaused(); if (pending && pending.kind === 'self') finishSelf({ type: 'discard', id: opts.drawnId }); }, 650 / SPEED);
+          return;
+        }
+        renderAll();
+      });
+    }
+    reaction(view, opts) {
+      return new Promise((resolve) => { pending = { kind: 'react', opts, resolve }; renderAll(); });
+    }
+  }
+  function finishSelf(act) {
+    if (!pending || pending.kind !== 'self') return;
+    const r = pending.resolve; pending = null; selected = null; riichiMode = false;
+    r(act);
+  }
+  function finishReact(act) {
+    if (!pending || pending.kind !== 'react') return;
+    const r = pending.resolve; pending = null;
+    r(act);
+  }
+
+  function discardableSet() {
+    if (!pending || pending.kind !== 'self') return new Set();
+    return new Set(riichiMode ? pending.opts.riichiDiscards : pending.opts.discardable);
+  }
+  function tryDiscard(id) {
+    const ok = discardableSet();
+    if (!ok.has(id)) return false;
+    finishSelf({ type: 'discard', id, riichi: riichiMode });
+    return true;
+  }
+  function onTileTap(id, el) {
+    if (!pending || pending.kind !== 'self') return;
+    if (!discardableSet().has(id)) { el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); return; }
+    if (selected === id) { tryDiscard(id); return; }
+    selected = id; Sound.sfx('select'); renderHand(); renderHint();
+  }
+
+  // タッチ：タップで選択→もう一度で打牌／上へスワイプで即打牌
+  function bindHand() {
+    const hand = $('#hand');
+    let start = null;
+    hand.addEventListener('pointerdown', (e) => {
+      const t = e.target.closest('.tile.h'); if (!t) return;
+      start = { id: Number(t.dataset.id), y: e.clientY, x: e.clientX, el: t };
+      try { hand.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    hand.addEventListener('pointerup', (e) => {
+      if (!start) return;
+      try { hand.releasePointerCapture(e.pointerId); } catch (_) {}
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const t = hit && hit.closest ? hit.closest('.tile.h') : null;
+      const dy = e.clientY - start.y, dx = Math.abs(e.clientX - start.x);
+      const s = start; start = null;
+      if (dy < -40 && dx < 60) { if (tryDiscard(s.id)) return; }
+      if (t && Number(t.dataset.id) === s.id) onTileTap(s.id, t);
+    });
+    hand.addEventListener('pointercancel', () => { start = null; });
+    hand.addEventListener('lostpointercapture', () => { start = null; });
+  }
+
+  /* ---------------- 描画 ---------------- */
+  function renderAll() {
+    if (!game) return;
+    renderTable(); renderPanels(); renderHand(); renderActions(); renderInfo(); renderHint();
+  }
+
+  function renderTable() {
+    const ld = game.lastDiscard;
+    for (let s = 0; s < 4; s++) {
+      const p = game.players[s];
+      const layer = $(`#layer${s}`);
+      layer.style.transform = `rotate(${LAYER_ROT[s]}deg)`;
+      // 河：6枚ずつの段
+      const vis = p.discards.filter((d) => !d.called);
+      let rows = '';
+      for (let i = 0; i < vis.length; i += 6) {
+        rows += '<div class="row">' + vis.slice(i, i + 6).map((d) => {
+          let cls = '';
+          if (d.riichi) cls += ' side';
+          if (ld && ld.seat === s && ld.id === d.id) cls += ' last';
+          if (d.tsumogiri) cls += ' tsumogiri';
+          return tileHTML(d.kind, 'r', cls);
+        }).join('') + '</div>';
+      }
+      // 鳴いた後リーチ宣言牌が鳴かれた場合も横向きの印は次の牌へ
+      layer.querySelector('.river').innerHTML = rows;
+      // 卓の縁：CPUの伏せ牌と鳴き牌
+      let edge = '';
+      if (s === 0) edge = `<div class="melds" style="margin-left:auto">${p.melds.map((m) => meldHTML(m, 0, 's')).join('')}</div>`;
+      if (s !== 0) {
+        const n = p.hand.length;
+        const showDrawGap = p.drawn != null;
+        let backs = '';
+        for (let i = 0; i < n; i++) {
+          if (showDrawGap && i === n - 1) backs += '<div class="gap"></div>';
+          backs += tileHTML(null, 'b');
+        }
+        edge += `<div class="cpuhand">${backs}</div>`;
+        edge += `<div class="melds">${p.melds.map((m) => meldHTML(m, s, 's')).join('')}</div>`;
+      }
+      layer.querySelector('.edge').innerHTML = edge;
+      // 中央の点数ラベル
+      const lab = layer.querySelector('.seatlabel');
+      lab.className = 'seatlabel' + (game.turn === s && !game.over ? ' active' : '') + (s === game.dealer ? ' dealer' : '');
+      lab.innerHTML = `<span class="w">${R.WIND_NAMES[p.wind]}</span>${p.score}${p.riichi ? '<span class="rb"></span>' : ''}`;
+    }
+    $('#core').innerHTML = `<div class="round">東1局</div><div class="sub">0本場・供託 ${game.kyoutaku}</div><div class="wall">残り ${game.wall.length}</div>`;
+  }
+
+  function renderPanels() {
+    for (let s = 0; s < 4; s++) {
+      const p = game.players[s];
+      const el = $(`#panel${s}`);
+      const mood = s === 0 ? 'normal' : (agents[s] && agents[s].mood) || 'normal';
+      const img = el.querySelector('img.av');
+      const src = portrait(s, mood);
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      el.classList.toggle('active', game.turn === s && !game.over);
+      el.classList.toggle('riichi', p.riichi);
+      el.querySelector('.sc').textContent = p.score.toLocaleString();
+      const w = el.querySelector('.wind');
+      w.textContent = R.WIND_NAMES[p.wind] + (s === game.dealer ? '・親' : '');
+      w.classList.toggle('dealer', s === game.dealer);
+    }
+    // 自分の待ち表示（テンパイ時のみ）
+    const p0 = game.players[0];
+    let html = '';
+    if (p0.hand.length % 3 === 1) {
+      const waits = game.waitsFor(0);
+      if (waits.length) {
+        html = '待ち ' + waits.map(kindName).join('・');
+        if (game.isFuriten(0, waits)) html += '<br><span class="fu">フリテン（ロン不可）</span>';
+      }
+    }
+    $('#waitinfo').innerHTML = html;
+  }
+
+  function renderHand() {
+    const p = game.players[0];
+    const ok = discardableSet();
+    const myTurn = pending && pending.kind === 'self';
+    const ids = p.hand.slice();
+    let drawn = p.drawn;
+    if (drawn != null) { ids.splice(ids.indexOf(drawn), 1); ids.sort((a, b) => a - b); ids.push(drawn); }
+    $('#hand').innerHTML = ids.map((id) => {
+      let cls = '';
+      if (id === drawn) cls += ' drawn';
+      if (selected === id) cls += ' sel';
+      if (myTurn && !ok.has(id)) cls += ' dim';
+      if (myTurn && riichiMode && ok.has(id)) cls += ' ok';
+      return tileHTML(kindOf(id), 'h', cls, `data-id="${id}"`);
+    }).join('');
+  }
+
+  function btn(label, cls, onClick, inner = '') {
+    const b = document.createElement('button');
+    b.className = 'abtn ' + cls;
+    b.innerHTML = inner || label;
+    b.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+    return b;
+  }
+
+  function renderActions() {
+    const box = $('#actions');
+    box.innerHTML = '';
+    if (!pending) return;
+    const o = pending.opts;
+    if (pending.kind === 'self') {
+      const p = game.players[0];
+      if (o.canTsumo) box.appendChild(btn('ツモ', 'win', () => finishSelf({ type: 'tsumo' })));
+      for (const k of o.ankan) box.appendChild(btn('', '', () => finishSelf({ type: 'ankan', kind: k }), `カン${tileHTML(k, 's')}`));
+      for (const k of o.kakan) box.appendChild(btn('', '', () => finishSelf({ type: 'kakan', kind: k }), `カン${tileHTML(k, 's')}`));
+      if (o.riichiDiscards.length) {
+        box.appendChild(btn(riichiMode ? 'やめる' : 'リーチ', 'riichi', () => {
+          riichiMode = !riichiMode; selected = null; Sound.sfx('select'); renderHand(); renderActions(); renderHint();
+        }));
+      }
+      if (p.riichi && o.canTsumo) box.appendChild(btn('見送り', 'pass', () => finishSelf({ type: 'discard', id: o.drawnId })));
+    } else {
+      if (o.ron) box.appendChild(btn('ロン', 'win', () => finishReact({ type: 'ron' })));
+      if (o.pon.length) box.appendChild(btn('ポン', '', () => finishReact({ type: 'pon' })));
+      if (o.minkan) box.appendChild(btn('カン', '', () => finishReact({ type: 'minkan' })));
+      for (const pair of o.chi) {
+        const ks = pair.map(kindOf).concat([kindOf(o.tile)]).sort((a, b) => a - b);
+        box.appendChild(btn('', '', () => finishReact({ type: 'chi', ids: pair }), `チー${ks.map((k) => tileHTML(k, 's')).join('')}`));
+      }
+      box.appendChild(btn('パス', 'pass', () => finishReact({ type: 'pass' })));
+    }
+  }
+
+  function renderHint() {
+    const h = $('#hint');
+    let t = '';
+    if (pending && pending.kind === 'self') {
+      if (riichiMode) t = 'リーチ：光っている牌から捨てる牌を選んでね';
+      else if (game.players[0].riichi) t = pending.opts.canTsumo ? 'ツモで和了／見送りでツモ切り' : '';
+      else t = selected != null ? `もう一度タップで「${kindName(kindOf(selected))}」を捨てる（上スワイプでもOK）` : '捨てる牌をタップ';
+    } else if (pending && pending.kind === 'react') {
+      t = `${SEAT_LABEL[pending.opts.from]}の「${kindName(kindOf(pending.opts.tile))}」に反応できます`;
+    }
+    h.textContent = t; h.style.display = t ? 'block' : 'none';
+  }
+
+  function renderInfo() {
+    const n = game.doraCount;
+    let html = '';
+    for (let i = 0; i < 5; i++) html += i < n ? tileHTML(kindOf(game.doraTiles[i]), 'd') : tileHTML(null, 'd');
+    $('#dora').innerHTML = html;
+    $('#doraName').textContent = 'ドラ ' + game.doraIndicatorKinds().map((k) => kindName(R.nextDora(k))).join('・');
+    $('#wallc').textContent = game.wall.length;
+    $('#kyou').textContent = game.kyoutaku;
+  }
+
+  /* ---------------- セリフ・演出 ---------------- */
+  function say(seat, key) {
+    const c = CHARS[seat];
+    const text = c.lines && c.lines[key];
+    if (!text) return;
+    const b = $(`#bubble${seat}`);
+    b.textContent = text; b.classList.add('show');
+    clearTimeout(bubbleTimers[seat]);
+    bubbleTimers[seat] = setTimeout(() => b.classList.remove('show'), 2400);
+    Sound.voice(seat, key, text);
+  }
+  function cutin(text, color) {
+    const c = $('#cutin');
+    c.style.setProperty('--c', color);
+    c.innerHTML = `<span>${text}</span>`;
+    c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
+    const f = $('#flash');
+    f.style.setProperty('--c', color);
+    f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+  }
+
+  function onEvent(type, d) {
+    if (type === 'start') {
+      resultShown = false;
+      renderAll();
+      [1, 2, 3].forEach((s, i) => setTimeout(() => say(s, 'start'), 300 + i * 1500 / SPEED));
+      return;
+    }
+    if (type === 'draw') { if (d.seat === 0) Sound.sfx('draw'); }
+    if (type === 'discard') {
+      if (d.riichi) { say(d.seat, 'riichi'); cutin('リーチ', CHARS[d.seat].color); Sound.sfx('riichi'); }
+      else Sound.sfx('discard');
+    }
+    if (type === 'call') {
+      const key = d.type === 'chi' ? 'chi' : d.type === 'pon' ? 'pon' : 'kan';
+      say(d.seat, key);
+      cutin({ chi: 'チー', pon: 'ポン', kan: 'カン' }[key], CHARS[d.seat].color);
+      Sound.sfx('call');
+    }
+    if (type === 'end') {
+      if (d.type === 'win') {
+        say(d.seat, d.isTsumo ? 'tsumo' : 'ron');
+        cutin(d.isTsumo ? 'ツモ' : 'ロン', CHARS[d.seat].color);
+        Sound.sfx('win');
+        if (agents[d.seat] && agents[d.seat].mood !== undefined) agents[d.seat].mood = 'smile';
+        if (!d.isTsumo && agents[d.from] && agents[d.from].mood !== undefined) agents[d.from].mood = 'worried';
+        for (let s = 1; s < 4; s++) if (s !== d.seat && s !== d.from && agents[s]) agents[s].mood = 'normal';
+      } else {
+        Sound.sfx('draw-end');
+        cutin('流局', '#94a3b8');
+        for (let s = 1; s < 4; s++) if (agents[s]) agents[s].mood = d.tenpai[s] ? 'smile' : 'worried';
+      }
+      renderAll();
+      setTimeout(() => showResult(d), (AUTO ? 300 : 1700) / SPEED);
+      return;
+    }
+    renderAll();
+  }
+
+  /* ---------------- 結果 ---------------- */
+  function showResult(d) {
+    resultShown = true;
+    const box = $('#resultBody');
+    let h = '';
+    const names = CHARS.map((c) => c.name);
+    if (d.type === 'win') {
+      const r = d.res;
+      h += `<h2>${names[d.seat]}　${d.isTsumo ? 'ツモ和了' : 'ロン和了'}</h2>`;
+      if (!d.isTsumo) h += `<p>放銃：${names[d.from]}</p>`;
+      h += '<div class="tilesrow">' + d.closed.map((id) => tileHTML(kindOf(id), 'm')).join('') +
+        '<div class="sp"></div>' + tileHTML(kindOf(d.winTile), 'm', 'win') + '<div class="sp"></div>' +
+        d.melds.map((m) => meldHTML(m, d.seat, 'm')).join('<div class="sp"></div>') + '</div>';
+      h += '<div class="tilesrow"><span style="font-weight:800;color:#a5b4fc;margin-right:6px">ドラ表示</span>' +
+        d.doraIndicators.map((k) => tileHTML(k, 's')).join('');
+      if (d.uraIndicators.length) h += '<span style="font-weight:800;color:#fde047;margin:0 6px 0 14px">裏ドラ表示</span>' + d.uraIndicators.map((k) => tileHTML(k, 's', 'ura')).join('');
+      h += '</div>';
+      h += '<h3>役</h3>' + r.yaku.map((y) => `<div class="yrow"><span>${y.name}</span><span>${y.yakuman ? '役満' : y.han + '翻'}</span></div>`).join('');
+      const what = r.yakuman ? r.label : `${r.fu}符 ${r.han}翻${r.label ? '　' + r.label : ''}`;
+      const payTxt = d.isTsumo
+        ? (d.seat === game.dealer ? `${d.pay.child}点オール` : `親 ${d.pay.dealer}点・子 ${d.pay.child}点`)
+        : `${d.pay.ron}点`;
+      h += `<div class="total">${what}　${payTxt}</div>`;
+      if (d.sticks) h += `<p>供託リーチ棒 +${d.sticks}点</p>`;
+    } else {
+      h += '<h2>流局（荒牌平局）</h2>';
+      h += '<p>' + [0, 1, 2, 3].map((s) => `${names[s]}：${d.tenpai[s] ? 'テンパイ' : 'ノーテン'}`).join('　') + '</p>';
+      for (let s = 0; s < 4; s++) {
+        if (!d.tenpai[s]) continue;
+        h += `<div class="tilesrow"><span style="font-weight:800;margin-right:8px;min-width:120px">${names[s]}</span>` +
+          d.hands[s].slice().sort((a, b) => a - b).map((id) => tileHTML(kindOf(id), 's')).join('') +
+          `<span style="margin-left:8px;color:#67e8f9;font-weight:800">待ち ${d.waits[s].map(kindName).join('・')}</span></div>`;
+      }
+      if (d.kyoutaku) h += `<p>供託 ${d.kyoutaku * 1000}点は卓に残ります（東1局のみのため精算なし）</p>`;
+    }
+    h += '<table class="scoretbl">' + [0, 1, 2, 3].map((s) => {
+      const dl = d.deltas[s];
+      return `<tr><td>${names[s]}</td><td style="text-align:right">${d.scores[s].toLocaleString()}</td>` +
+        `<td style="text-align:right" class="${dl > 0 ? 'plus' : dl < 0 ? 'minus' : ''}">${dl > 0 ? '+' : ''}${dl ? dl.toLocaleString() : '±0'}</td></tr>`;
+    }).join('') + '</table>';
+    box.innerHTML = h;
+    $('#result').classList.add('open');
+  }
+
+  /* ---------------- 開始 ---------------- */
+  function newGame() {
+    $('#result').classList.remove('open');
+    $('#btnShowResult').style.display = 'none';
+    setPaused(false);
+    pending = null; selected = null; riichiMode = false;
+    agents = [AUTO ? new MJCpuAgent(0, 'attack', { delay: 0 }) : new HumanAgent()];
+    for (let s = 1; s < 4; s++) {
+      const a = new MJCpuAgent(s, CHARS[s].persona, { delay: (AUTO ? 30 : 560) / SPEED, onSay: (seat, key) => say(seat, key) });
+      const base = a.wait.bind(a);
+      a.wait = async () => { await base(); await waitUnpaused(); }; // 一時停止中はCPUも止まる
+      agents.push(a);
+    }
+    game = new MJGame({ agents, onEvent, seed: params.has('seed') ? Number(params.get('seed')) : undefined });
+    window.__game = game;
+    game.run();
+  }
+
+  function buildDOM() {
+    // 卓のレイヤー（4家ぶん。回転させて各家の向きに）
+    let layers = '';
+    for (let s = 0; s < 4; s++) {
+      layers += `<div class="layer" id="layer${s}"><div class="river"></div><div class="edge"></div><div class="seatlabel"></div></div>`;
+    }
+    $('#table').innerHTML = `<div id="center"></div>${layers}<div id="core"></div><div id="cutin"></div>`;
+    for (let s = 0; s < 4; s++) {
+      const c = CHARS[s];
+      const el = $(`#panel${s}`);
+      el.style.setProperty('--pc', c.color);
+      el.innerHTML = `<img class="av" alt="${c.name}"><div class="glow"></div><div class="info"><div class="nm">${c.name}</div>` +
+        `<div class="tags"><span class="tag">${c.type}</span><span class="wind"></span><span class="rch">リーチ</span></div>` +
+        `<div class="sc">25,000</div></div>` + (s === 0 ? '<div id="waitinfo"></div>' : '');
+      $(`#bubble${s}`).style.setProperty('--pc', c.color);
+    }
+    // スタート画面のキャラ紹介
+    $('#who').innerHTML = [2, 3, 1].map((s) => `<div style="--pc:${CHARS[s].color}"><img src="${portrait(s, 'normal')}" alt="">${CHARS[s].name}<br><span style="color:${CHARS[s].color}">${CHARS[s].type}</span></div>`).join('');
+  }
+
+  // 雨の夜の背景（低解像度Canvas。雨粒は最初に配列へ作り、毎フレームは位置を進めるだけ）
+  function startRain() {
+    const cv = $('#rain'); const ctx = cv.getContext('2d');
+    const drops = [];
+    for (let i = 0; i < 140; i++) drops.push({ x: Math.random() * 360, y: Math.random() * 200, v: 2.2 + Math.random() * 2.4, l: 5 + Math.random() * 7, a: 0.25 + Math.random() * 0.5 });
+    ctx.lineWidth = 0.6;
+    const tick = () => {
+      ctx.clearRect(0, 0, 320, 180);
+      for (const d of drops) {
+        d.y += d.v; d.x -= d.v * 0.27;
+        if (d.y > 190) { d.y -= 200; d.x += 60; if (d.x > 360) d.x -= 360; }
+        ctx.strokeStyle = `rgba(185,205,255,${d.a})`;
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * 0.27, d.y - d.l); ctx.stroke();
+      }
+      if (!paused) requestAnimationFrame(tick); else setTimeout(() => requestAnimationFrame(tick), 300);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  function init() {
+    buildDOM();
+    startRain();
+    layout();
+    window.addEventListener('resize', layout);
+    window.addEventListener('orientationchange', () => setTimeout(layout, 250));
+    bindHand();
+    // iOS：ピンチ拡大とページの揺れを抑止（ダブルタップ拡大は共通部品の TouchGuard が担当）
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+    document.addEventListener('touchmove', (e) => { if (!e.target.closest('.card')) e.preventDefault(); }, { passive: false });
+    // 共通部品が読み込めない環境（file:// など）では、同じ操作を自前で用意する
+    setTimeout(() => {
+      if (fcBound) return;
+      let lastTouch = 0;
+      document.addEventListener('touchend', (e) => { const now = Date.now(); if (now - lastTouch < 300) e.preventDefault(); lastTouch = now; }, { passive: false });
+      $('#btnPause').addEventListener('click', () => setPaused(!paused));
+      document.addEventListener('keydown', (e) => keyAction(e.code, true));
+    }, 1500);
+    document.addEventListener('visibilitychange', () => { if (document.hidden && game && !game.over) setPaused(true); });
+    $('#btnResume').addEventListener('click', () => setPaused(false));
+    try { if (localStorage.getItem('tg.355.muted') === '1') { Sound.setMuted(true); updateMute(); } } catch (_) {}
+
+    $('#btnStart').addEventListener('click', async () => { await Sound.unlock(); $('#start').classList.remove('open'); newGame(); });
+    $('#btnStartMute').addEventListener('click', async () => { await Sound.unlock(); Sound.setMuted(true); updateMute(); $('#start').classList.remove('open'); newGame(); });
+    $('#btnMute').addEventListener('click', () => {
+      Sound.unlock(); Sound.setMuted(!Sound.muted); updateMute();
+      try { localStorage.setItem('tg.355.muted', Sound.muted ? '1' : '0'); } catch (_) {}
+    });
+    $('#btnRules').addEventListener('click', () => $('#rules').classList.add('open'));
+    $('#btnRulesClose').addEventListener('click', () => $('#rules').classList.remove('open'));
+    $('#btnNew').addEventListener('click', () => { if (confirmNew()) newGame(); });
+    $('#btnAgain').addEventListener('click', () => newGame());
+    $('#btnView').addEventListener('click', () => { $('#result').classList.remove('open'); $('#btnShowResult').style.display = 'block'; });
+    $('#btnShowResult').addEventListener('click', () => { $('#result').classList.add('open'); $('#btnShowResult').style.display = 'none'; });
+
+    if (AUTO) { $('#start').classList.remove('open'); newGame(); }
+  }
+  // キーボード操作（PC）：←→選択／Z・Space決定／X取消／P・Escで一時停止
+  let fcBound = false;
+  function keyAction(code, down) {
+    if (!down) return;
+    if (code === 'KeyP' || code === 'Escape') { setPaused(!paused); return; }
+    if (paused || !pending || pending.kind !== 'self') return;
+    const p = game.players[0];
+    const ids = p.hand.slice();
+    if (p.drawn != null) { ids.splice(ids.indexOf(p.drawn), 1); ids.sort((a, b) => a - b); ids.push(p.drawn); }
+    const ok = discardableSet();
+    const cand = ids.filter((id) => ok.has(id));
+    if (!cand.length) return;
+    let i = cand.indexOf(selected);
+    if (code === 'ArrowLeft') { selected = cand[(i <= 0 ? cand.length : i) - 1]; Sound.sfx('select'); renderHand(); renderHint(); }
+    else if (code === 'ArrowRight') { selected = cand[(i + 1) % cand.length]; Sound.sfx('select'); renderHand(); renderHint(); }
+    else if ((code === 'KeyZ' || code === 'Space') && selected != null) tryDiscard(selected);
+    else if (code === 'KeyX') { selected = null; renderHand(); renderHint(); }
+  }
+  function bindFc(initFcIosController, installFcIosTouchGuard) {
+    fcBound = true;
+    installFcIosTouchGuard();
+    let prev = {};
+    initFcIosController({
+      buttons: { btnPause: ['KeyP'] }, // 一時停止ボタンは共通部品の Pointer Capture 付きで押下を検出
+      onChange: (K) => {
+        for (const code of Object.keys(K)) if (K[code] && !prev[code]) keyAction(code, true);
+        prev = K;
+      },
+    });
+  }
+
+  function confirmNew() { return !game || game.over || window.confirm('対局をやめて最初からやり直しますか？'); }
+  function updateMute() { $('#btnMute').textContent = Sound.muted ? '♪ OFF' : '♪ ON'; }
+
+  window.NeonUI = { renderAll, get game() { return game; }, Sound, CHARS, bindFc, setPaused };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

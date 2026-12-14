@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05060f">
+<title>NEON RIICHI — ネオン立直麻雀</title>
+<link rel="stylesheet" href="fc-ios-controller.css">
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<!-- スタート（最初のタップで音声を有効化） -->
+<div class="modal open" id="start">
+  <div class="card" style="text-align:center">
+    <div class="logo">NEON RIICHI</div>
+    <p style="margin:2px 0 0;font-weight:800;color:#c4b5fd">ネオン立直麻雀 ― 東1局一本勝負</p>
+    <div class="who" id="who"></div>
+    <p>あなたは東家（親）。25000点持ちで、和了か流局で終わります。<br>牌は<b>1回タップで選択、もう一度タップ（または上にスワイプ）で捨てる</b>。</p>
+    <div class="cbtns">
+      <button class="cbtn" id="btnStart">対局開始（音声ON）</button>
+      <button class="cbtn sec" id="btnStartMute">音なしで開始</button>
+    </div>
+    <p class="credit">ボイス：VOICEVOX:春日部つむぎ／VOICEVOX:麒ヶ島宗麟／VOICEVOX:No.7／VOICEVOX:剣崎雌雄　キャラクター画像：AI生成（本作オリジナル）</p>
+  </div>
+</div>
+
+
+<div id="safeprobe" style="position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div>
+<div id="bg"><div class="city"></div><canvas id="rain" width="320" height="180"></canvas></div>
+
+<div id="viewport">
+  <div id="stage">
+    <div id="table"></div>
+    <div id="deck"></div>
+
+    <div class="panel" id="panel2" style="left:14px;top:14px"></div>
+    <div class="bubble" id="bubble2" style="left:14px;top:172px"></div>
+    <div class="panel" id="panel3" style="left:14px;top:222px"></div>
+    <div class="bubble" id="bubble3" style="left:14px;top:380px"></div>
+    <div class="panel" id="panel1" style="right:14px;top:222px"></div>
+    <div class="bubble" id="bubble1" style="right:14px;top:380px"></div>
+    <div class="panel me" id="panel0" style="left:14px;bottom:12px"></div>
+    <div class="bubble" id="bubble0" style="left:14px;bottom:184px"></div>
+
+    <div id="info">
+      <div class="title">// NEON RIICHI</div>
+      <div class="row"><span class="lbl">ドラ表示</span><div id="dora"></div></div>
+      <div class="row"><span class="lbl"></span><span id="doraName" class="stat" style="font-size:13px;color:#fca5a5"></span></div>
+      <div class="row"><span class="lbl">残り</span><span class="stat"><span id="wallc">70</span>枚</span>
+        <span class="lbl" style="margin-left:14px;min-width:0">供託</span><span class="stat"><span id="kyou">0</span>本</span></div>
+      <div class="btns">
+        <button class="ibtn" id="btnMute">♪ ON</button>
+        <button class="ibtn" id="btnRules">ルール</button>
+        <button class="ibtn" id="btnNew">最初から</button>
+        <button class="ibtn" id="btnPause">一時停止</button>
+      </div>
+      <button class="ibtn" id="btnShowResult" style="display:none;width:100%;margin-top:8px;flex:none">結果をもう一度見る</button>
+    </div>
+
+    <div id="actions"></div>
+    <div id="hint"></div>
+    <div id="hand"></div>
+    <div id="flash"></div>
+  </div>
+</div>
+
+<div class="modal" id="result">
+  <div class="card">
+    <div id="resultBody"></div>
+    <div class="cbtns">
+      <button class="cbtn" id="btnAgain">もう一局（新しい東1局）</button>
+      <button class="cbtn sec" id="btnView">盤面を見る</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="rules">
+  <div class="card">
+    <h2>採用ルール</h2>
+    <ul>
+      <li>四人打ち・東1局のみ（あなたが親＝東家）。和了または流局で終了し、連荘・本場は扱いません。</li>
+      <li>全員25000点。34種136枚、赤ドラなし。王牌14枚（残りツモ70枚）。</li>
+      <li>喰いタンあり・後付けあり・喰い替え禁止。チーは上家からのみ。ロン ＞ ポン・カン ＞ チー。</li>
+      <li>一発・裏ドラ・カンドラ・カン裏あり。カンドラは即めくり。</li>
+      <li>リーチ：門前・テンパイ・1000点以上・山4枚以上で可能。リーチ後はツモ切りのみ（暗槓なし）。</li>
+      <li>フリテン：①自分の捨て牌に待ちがある ②同巡内に和了牌を見逃した ③リーチ後に見逃した（局の終わりまで）。フリテン中はロン不可、ツモは可。</li>
+      <li>役なし和了は不可（ドラだけでは和了できません）。</li>
+      <li>ダブロンなし・頭ハネ（放銃者から近い家が優先）。</li>
+      <li>点数：符計算あり（平和ツモ20符・七対子25符・副露の20符形は30符）。切り上げ満貫なし。数え役満あり。ダブル役満なし（役満どうしの複合はあり）。</li>
+      <li>流局：ノーテン罰符 合計3000点。形式テンパイ有効（自分で4枚使っている待ちのみは除外）。供託は卓に残ります。</li>
+    </ul>
+    <h3>実装していないもの</h3>
+    <ul>
+      <li>搶槓（チャンカン）、途中流局（九種九牌・四風連打・四槓散了・四家立直）、流し満貫、包（責任払い）</li>
+      <li>リーチ後の暗槓、ダブル役満、2局目以降・連荘・本場</li>
+    </ul>
+    <h3>CPU</h3>
+    <ul>
+      <li>朝霧ヒカル（攻撃型）：速さ重視。リーチにも押す。／鷹野宗一郎（守備型）：他家リーチには現物・スジでオリる。／月島ミラ（高打点型）：染め手・役牌・ドラを狙う。</li>
+      <li>CPUは自分の手牌と、河・鳴き・ドラ表示など公開情報だけで判断します。他家の手牌や山の中身は見ず、配牌やツモの操作もしません。</li>
+    </ul>
+    <p class="credit">ボイス：VOICEVOX:春日部つむぎ／VOICEVOX:麒ヶ島宗麟／VOICEVOX:No.7／VOICEVOX:剣崎雌雄（素材がない場合は端末の読み上げで代用）</p>
+    <div class="cbtns"><button class="cbtn" id="btnRulesClose">とじる</button></div>
+  </div>
+</div>
+
+<div class="modal" id="pause">
+  <div class="card" style="max-width:420px">
+    <h2>一時停止中</h2>
+    <p>CPUの手番も止まっています。<br>キーボード：←→で牌を選ぶ／Z・Spaceで捨てる／Xで取消／Pで一時停止</p>
+    <div class="cbtns"><button class="cbtn" id="btnResume">再開する</button></div>
+  </div>
+</div>
+
+<div id="rotate"><div class="ph"></div>iPhoneを横向きにしてね</div>
+
+<script>/*__ASSETS__*/</script>
+<script>/*__RULES__*/</script>
+<script>/*__GAME__*/</script>
+<script>/*__AI__*/</script>
+<script>/*__UI__*/</script>
+<script type="module">
+  // 共通部品（正本 titans-ui Controls からコピーした fc-ios-controller）を参照
+  import { initFcIosController, installFcIosTouchGuard } from './fc-ios-controller.js';
+  window.NeonUI.bindFc(initFcIosController, installFcIosTouchGuard);
+</script>
+</body>
+</html>
