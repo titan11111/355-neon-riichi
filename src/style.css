@@ -199,6 +199,8 @@ button { font-family: inherit; touch-action: manipulation; }
 #rotate { position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 80; display: none; align-items: center; gap: 10px;
   padding: 8px 16px; border-radius: 999px; background: rgba(5,6,15,.9); color: #fff; font-size: 15px; font-weight: 900; pointer-events: none;
   box-shadow: 0 0 0 1px #22d3ee, 0 0 16px rgba(34,211,238,.4); white-space: nowrap; }
+#errbox { display: none; position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 99; padding: 8px 12px; border-radius: 10px;
+  background: #7f1d1d; color: #fff; font-size: 13px; font-weight: 800; box-shadow: 0 0 0 2px #fca5a5; }
 #rotate .ph { width: 16px; height: 26px; border: 3px solid #22d3ee; border-radius: 4px; animation: rot 1.6s ease-in-out infinite; }
 @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) and (max-width: 900px) { #rotate { display: flex; } }

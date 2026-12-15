@@ -47,23 +47,30 @@
   // 素材がないセリフは、端末の日本語読み上げ（speechSynthesis）で代用する。
   const Sound = {
     ctx: null, buffers: {}, muted: false, current: null, unlocked: false, master: null,
-    async unlock() {
+    // タップの中で同期的に呼ぶ（iOSは待たずに進める。音の準備が終わらなくても対局は始まる）
+    unlock() {
       if (this.unlocked) return;
       this.unlocked = true;
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         this.ctx = new AC();
         this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination);
+        if (this.muted) this.master.gain.value = 0;
         // iOS: 無音を1回鳴らして音声を有効化
         const b = this.ctx.createBuffer(1, 1, 22050); const s = this.ctx.createBufferSource();
         s.buffer = b; s.connect(this.master); s.start(0);
-        await this.ctx.resume();
-        this.startAmbient();
-        for (const [k, url] of Object.entries(A.voices)) {
-          fetch(url).then((r) => r.arrayBuffer())
-            .then((ab) => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej)))
-            .then((buf) => { this.buffers[k] = buf; }).catch(() => {});
-        }
+        const after = () => {
+          try { this.startAmbient(); } catch (e) {}
+          for (const [k, url] of Object.entries(A.voices)) {
+            try {
+              const bin = atob(url.split(',')[1]); const ab = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) ab[i] = bin.charCodeAt(i);
+              this.ctx.decodeAudioData(ab.buffer, (buf) => { this.buffers[k] = buf; }, () => {});
+            } catch (e) {}
+          }
+        };
+        const r = this.ctx.resume && this.ctx.resume();
+        if (r && r.then) r.then(after, after); else after();
       } catch (e) { /* 音が使えない環境でも対局は続ける */ }
       if (window.speechSynthesis) { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {} }
     },
@@ -750,6 +757,16 @@
     requestAnimationFrame(tick);
   }
 
+  // 実機でエラーが出たら画面に表示する（原因を伝えてもらうため）
+  function showError(msg) {
+    let el = $('#errbox');
+    if (!el) { el = document.createElement('div'); el.id = 'errbox'; document.body.appendChild(el); }
+    el.textContent = '⚠ エラー：' + msg + '（この画面を送ってね）';
+    el.style.display = 'block';
+  }
+  window.addEventListener('error', (e) => showError(e.message || String(e)));
+  window.addEventListener('unhandledrejection', (e) => showError((e.reason && e.reason.message) || String(e.reason)));
+
   function init() {
     buildDOM();
     startRain();
@@ -772,8 +789,13 @@
     $('#btnResume').addEventListener('click', () => setPaused(false));
     try { if (localStorage.getItem('tg.355.muted') === '1') { Sound.setMuted(true); updateMute(); } } catch (_) {}
 
-    $('#btnStart').addEventListener('click', async () => { await Sound.unlock(); $('#start').classList.remove('open'); newGame(); });
-    $('#btnStartMute').addEventListener('click', async () => { await Sound.unlock(); Sound.setMuted(true); updateMute(); $('#start').classList.remove('open'); newGame(); });
+    const startGame = (mute) => {
+      try { if (mute) { Sound.setMuted(true); updateMute(); } Sound.unlock(); } catch (e) {}
+      $('#start').classList.remove('open');
+      newGame();
+    };
+    $('#btnStart').addEventListener('click', () => startGame(false));
+    $('#btnStartMute').addEventListener('click', () => startGame(true));
     $('#btnMute').addEventListener('click', () => {
       Sound.unlock(); Sound.setMuted(!Sound.muted); updateMute();
       try { localStorage.setItem('tg.355.muted', Sound.muted ? '1' : '0'); } catch (_) {}

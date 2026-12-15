@@ -215,6 +215,8 @@ button { font-family: inherit; touch-action: manipulation; }
 #rotate { position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 80; display: none; align-items: center; gap: 10px;
   padding: 8px 16px; border-radius: 999px; background: rgba(5,6,15,.9); color: #fff; font-size: 15px; font-weight: 900; pointer-events: none;
   box-shadow: 0 0 0 1px #22d3ee, 0 0 16px rgba(34,211,238,.4); white-space: nowrap; }
+#errbox { display: none; position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 99; padding: 8px 12px; border-radius: 10px;
+  background: #7f1d1d; color: #fff; font-size: 13px; font-weight: 800; box-shadow: 0 0 0 2px #fca5a5; }
 #rotate .ph { width: 16px; height: 26px; border: 3px solid #22d3ee; border-radius: 4px; animation: rot 1.6s ease-in-out infinite; }
 @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) and (max-width: 900px) { #rotate { display: flex; } }
@@ -350,7 +352,7 @@ button { font-family: inherit; touch-action: manipulation; }
     <div class="bubble" id="bubble0" style="left:14px;bottom:184px"></div>
 
     <div id="info">
-      <div class="title">// NEON RIICHI</div>
+      <div class="title">// NEON RIICHI <span style="font-size:10px;letter-spacing:0;color:#64748b">v1215b</span></div>
       <div class="row"><span class="lbl">ドラ表示</span><div id="dora"></div></div>
       <div class="row"><span class="lbl"></span><span id="doraName" class="stat" style="font-size:13px;color:#fca5a5"></span></div>
       <div class="row"><span class="lbl">残り</span><span class="stat"><span id="wallc">70</span>枚</span>
@@ -1979,23 +1981,30 @@ button { font-family: inherit; touch-action: manipulation; }
   // 素材がないセリフは、端末の日本語読み上げ（speechSynthesis）で代用する。
   const Sound = {
     ctx: null, buffers: {}, muted: false, current: null, unlocked: false, master: null,
-    async unlock() {
+    // タップの中で同期的に呼ぶ（iOSは待たずに進める。音の準備が終わらなくても対局は始まる）
+    unlock() {
       if (this.unlocked) return;
       this.unlocked = true;
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         this.ctx = new AC();
         this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination);
+        if (this.muted) this.master.gain.value = 0;
         // iOS: 無音を1回鳴らして音声を有効化
         const b = this.ctx.createBuffer(1, 1, 22050); const s = this.ctx.createBufferSource();
         s.buffer = b; s.connect(this.master); s.start(0);
-        await this.ctx.resume();
-        this.startAmbient();
-        for (const [k, url] of Object.entries(A.voices)) {
-          fetch(url).then((r) => r.arrayBuffer())
-            .then((ab) => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej)))
-            .then((buf) => { this.buffers[k] = buf; }).catch(() => {});
-        }
+        const after = () => {
+          try { this.startAmbient(); } catch (e) {}
+          for (const [k, url] of Object.entries(A.voices)) {
+            try {
+              const bin = atob(url.split(',')[1]); const ab = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) ab[i] = bin.charCodeAt(i);
+              this.ctx.decodeAudioData(ab.buffer, (buf) => { this.buffers[k] = buf; }, () => {});
+            } catch (e) {}
+          }
+        };
+        const r = this.ctx.resume && this.ctx.resume();
+        if (r && r.then) r.then(after, after); else after();
       } catch (e) { /* 音が使えない環境でも対局は続ける */ }
       if (window.speechSynthesis) { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {} }
     },
@@ -2682,6 +2691,16 @@ button { font-family: inherit; touch-action: manipulation; }
     requestAnimationFrame(tick);
   }
 
+  // 実機でエラーが出たら画面に表示する（原因を伝えてもらうため）
+  function showError(msg) {
+    let el = $('#errbox');
+    if (!el) { el = document.createElement('div'); el.id = 'errbox'; document.body.appendChild(el); }
+    el.textContent = '⚠ エラー：' + msg + '（この画面を送ってね）';
+    el.style.display = 'block';
+  }
+  window.addEventListener('error', (e) => showError(e.message || String(e)));
+  window.addEventListener('unhandledrejection', (e) => showError((e.reason && e.reason.message) || String(e.reason)));
+
   function init() {
     buildDOM();
     startRain();
@@ -2704,8 +2723,13 @@ button { font-family: inherit; touch-action: manipulation; }
     $('#btnResume').addEventListener('click', () => setPaused(false));
     try { if (localStorage.getItem('tg.355.muted') === '1') { Sound.setMuted(true); updateMute(); } } catch (_) {}
 
-    $('#btnStart').addEventListener('click', async () => { await Sound.unlock(); $('#start').classList.remove('open'); newGame(); });
-    $('#btnStartMute').addEventListener('click', async () => { await Sound.unlock(); Sound.setMuted(true); updateMute(); $('#start').classList.remove('open'); newGame(); });
+    const startGame = (mute) => {
+      try { if (mute) { Sound.setMuted(true); updateMute(); } Sound.unlock(); } catch (e) {}
+      $('#start').classList.remove('open');
+      newGame();
+    };
+    $('#btnStart').addEventListener('click', () => startGame(false));
+    $('#btnStartMute').addEventListener('click', () => startGame(true));
     $('#btnMute').addEventListener('click', () => {
       Sound.unlock(); Sound.setMuted(!Sound.muted); updateMute();
       try { localStorage.setItem('tg.355.muted', Sound.muted ? '1' : '0'); } catch (_) {}
