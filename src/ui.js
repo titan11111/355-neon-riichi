@@ -101,19 +101,32 @@
       if (this.current) { try { this.current.stop(); } catch (e) {} this.current = null; }
       if (window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
     },
+    // 実況：キャラの声が鳴っている間は待ってから話す（声は重ねない・対局は待たせない）
+    jk(key, text) {
+      if (this.muted || !this.unlocked) return;
+      const play = () => this.voiceRaw(`neon_jk_${key}`, text, 0.95);
+      if (this.current) this.nextVoice = play; else play();
+    },
     voice(seat, key, text) {
+      this.voiceRaw(`neon_${CHARS[seat].id}_${key}`, text, CHARS[seat].voicePitch || [1, 1.3, 0.8, 1.1][seat]);
+    },
+    voiceRaw(assetKey, text, pitch) {
       if (this.muted || !this.unlocked) return;
       this.stopVoice(); // 声は重ねない（新しいセリフが前のセリフを止める）
-      const buf = this.buffers[`neon_${CHARS[seat].id}_${key}`];
+      this.nextVoice = null;
+      const buf = this.buffers[assetKey];
       if (buf && this.ctx) {
         const src = this.ctx.createBufferSource(); src.buffer = buf;
         const g = this.ctx.createGain(); g.gain.value = 1.0;
         src.connect(g); g.connect(this.master); src.start();
         this.current = src;
-        src.onended = () => { if (this.current === src) this.current = null; };
+        src.onended = () => {
+          if (this.current === src) this.current = null;
+          if (this.nextVoice) { const n = this.nextVoice; this.nextVoice = null; setTimeout(n, 120); }
+        };
       } else if (window.speechSynthesis && text) {
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ja-JP'; u.rate = 1.15; u.pitch = CHARS[seat].voicePitch || [1, 1.3, 0.8, 1.1][seat];
+        u.lang = 'ja-JP'; u.rate = 1.15; u.pitch = pitch;
         speechSynthesis.speak(u);
       }
     },
@@ -267,6 +280,7 @@
   let game = null, agents = [], pending = null, selected = null, riichiMode = false;
   const bubbleTimers = {};
   let resultShown = false;
+  let saidLast = false;
   let paused = false;
   const waitUnpaused = async () => { while (paused) await new Promise((r) => setTimeout(r, 120)); };
   function setPaused(v) {
@@ -529,7 +543,16 @@
   }
 
   /* ---------------- セリフ・演出 ---------------- */
+  function jk(key) {
+    const t = window.NeonExtras.JK[key];
+    if (!t) return;
+    const el = $('#jkText'); el.textContent = t;
+    const row = $('#jk'); row.classList.remove('pop'); void row.offsetWidth; row.classList.add('pop');
+    Sound.jk(key, t);
+  }
+
   function say(seat, key) {
+    if (key === 'fold' || key === 'push') jk(key);
     const c = CHARS[seat];
     const text = c.lines && c.lines[key];
     if (!text) return;
@@ -559,16 +582,22 @@
       resultShown = false;
       renderAll();
       [1, 2, 3].forEach((s, i) => setTimeout(() => say(s, 'start'), 300 + i * 1500 / SPEED));
+      setTimeout(() => jk('start'), 300 + 4600 / SPEED);
+      saidLast = false;
       return;
     }
-    if (type === 'draw') { if (d.seat === 0) Sound.sfx('draw'); }
+    if (type === 'draw') {
+      if (d.seat === 0) Sound.sfx('draw');
+      if (!saidLast && game.wall.length <= 8) { saidLast = true; jk('last'); }
+    }
     if (type === 'discard') {
-      if (d.riichi) { say(d.seat, 'riichi'); actFx(d.seat, 'riichi', 'リーチ'); Sound.sfx('riichi'); }
+      if (d.riichi) { say(d.seat, 'riichi'); jk('riichi'); actFx(d.seat, 'riichi', 'リーチ'); Sound.sfx('riichi'); }
       else Sound.sfx('discard');
     }
     if (type === 'call') {
       const key = d.type === 'chi' ? 'chi' : d.type === 'pon' ? 'pon' : 'kan';
       say(d.seat, key);
+      jk(key);
       actFx(d.seat, key, { chi: 'チー', pon: 'ポン', kan: 'カン' }[key]);
       Sound.sfx('call');
     }
@@ -577,16 +606,21 @@
         say(d.seat, d.isTsumo ? 'tsumo' : 'ron');
         actFx(d.seat, d.isTsumo ? 'tsumo' : 'ron', d.isTsumo ? 'ツモ' : 'ロン');
         Sound.sfx('win');
+        jk(window.NeonExtras.winKey(d.res) || (d.isTsumo ? 'tsumo' : 'ron'));
+        // 決着演出：役名を大きく、ロンされた側は吹っ飛ぶ
+        setTimeout(() => window.NeonExtras.yakuFlash(d.res), (MODE === 'neon' ? 700 : 1300) / SPEED);
+        if (!d.isTsumo) setTimeout(() => { window.NeonExtras.flyAway(d.from, portrait(d.from, 'worried'), CHARS[d.from].color); Sound.sfx('call'); }, (MODE === 'neon' ? 500 : 1000) / SPEED);
         if (agents[d.seat] && agents[d.seat].mood !== undefined) agents[d.seat].mood = 'smile';
         if (!d.isTsumo && agents[d.from] && agents[d.from].mood !== undefined) agents[d.from].mood = 'worried';
         for (let s = 1; s < 4; s++) if (s !== d.seat && s !== d.from && agents[s]) agents[s].mood = 'normal';
       } else {
         Sound.sfx('draw-end');
+        jk('ryuukyoku');
         cutin('流局', '#94a3b8');
         for (let s = 1; s < 4; s++) if (agents[s]) agents[s].mood = d.tenpai[s] ? 'smile' : 'worried';
       }
       renderAll();
-      setTimeout(() => showResult(d), (AUTO ? 300 : (MODE === 'neon' ? 1700 : 2300)) / SPEED);
+      setTimeout(() => showResult(d), (AUTO ? 300 : (MODE === 'neon' ? 2600 : 3200)) / SPEED);
       return;
     }
     renderAll();
@@ -635,6 +669,12 @@
     if (d.type === 'win' && d.seat !== 0 && CHARS[d.seat].monster) {
       h += `<div class="piyoko-comment" style="background:#0f172a;color:${CHARS[d.seat].color};box-shadow:0 0 0 2px ${CHARS[d.seat].color}">${CHARS[d.seat].emoji} ${CHARS[d.seat].name}：「${CHARS[d.seat].lines.ron}」</div>`;
     }
+    if (MODE !== 'neon') {
+      const rec = window.NeonExtras.record(d, CHARS);
+      h += window.NeonExtras.resultCards(rec);
+      if (rec.bossUnlockedNow) setTimeout(() => jk('bossunlock'), 600);
+      else if (rec.caught.some((x) => x.isNew)) setTimeout(() => jk('newcard'), 600);
+    }
     if (MODE === 'piyoko') {
       let c;
       if (d.type === 'win' && d.seat === 0) c = d.res.lucky ? '形はバッチリ！今回は役がなかったから「練習ラッキーアガリ」ピヨ。次は役（リーチ・断么九・役牌）も作ってみるピヨ！' : `大成功ピヨ〜！『${d.res.yaku.filter((y) => y.name !== 'ドラ' && y.name !== '裏ドラ').map((y) => y.name).join('・')}』でアガれたね！`;
@@ -656,8 +696,11 @@
     // 席ごとのキャラを決める
     if (MODE === 'neon') CHARS = NEON_CHARS.slice();
     else {
-      const lv = MODE === 'piyoko' ? [1, 1, 1] : [1, 2, 3].map((i) => Number($('#lv' + i).value));
+      let lv = MODE === 'piyoko' ? [1, 1, 1] : [1, 2, 3].map((i) => Number($('#lv' + i).value));
+      const rl = window.NeonExtras.resolveLevels(lv);
+      lv = rl.levels;
       CHARS = [NEON_CHARS[0]].concat(M().pickMonsters(lv));
+      if (rl.locked) setTimeout(() => { $('#jkText').textContent = `Lv.5は封印中！Lv.4を${window.NeonExtras.BOSS_NEED}体つかまえると解放`; }, 200);
     }
     buildPanels();
     agents = [AUTO ? new MJCpuAgent(0, 'attack', { delay: 0 }) : new HumanAgent()];
@@ -727,12 +770,17 @@
     for (let i = 1; i <= 3; i++) {
       const upd = () => {
         const lv = Number($('#lv' + i).value);
-        $('#lvl' + i).textContent = M().LEVELS[lv].label + ' ' + M().MONSTERS.filter((m) => m.lv === lv).map((m) => m.emoji).join('');
+        const lock = lv === 5 && !window.NeonExtras.bossUnlocked();
+        $('#lvl' + i).textContent = M().LEVELS[lv].label + ' ' + (lock ? '🔒封印中' : M().MONSTERS.filter((m) => m.lv === lv).map((m) => m.emoji).join(''));
       };
       $('#lv' + i).addEventListener('input', upd); upd();
     }
     selectMode(MODE);
     $('#encounter').addEventListener('click', endEncounter);
+    const openZukan = () => { $('#zukanBody').innerHTML = window.NeonExtras.renderZukan(); $('#zukan').classList.add('open'); };
+    $('#btnZukan').addEventListener('click', openZukan);
+    $('#btnZukanStart').addEventListener('click', openZukan);
+    $('#btnZukanClose').addEventListener('click', () => $('#zukan').classList.remove('open'));
     M().initFx();
     // スタート画面のキャラ紹介
     $('#who').innerHTML = [2, 3, 1].map((s) => `<div style="--pc:${CHARS[s].color}"><img src="${portrait(s, 'normal')}" alt="">${CHARS[s].name}<br><span style="color:${CHARS[s].color}">${CHARS[s].type}</span></div>`).join('');

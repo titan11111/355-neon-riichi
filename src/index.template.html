@@ -38,7 +38,8 @@
     </div>
     <div class="mpanel" id="mp-neon"><div class="who" id="who"></div></div>
     <p style="margin:6px 0 0">あなたは東家（親）・25000点・東1局一本勝負。牌は<b>タップで選択→もう一度タップ（上スワイプ）で捨てる</b>。</p>
-    <p class="credit">ボイス：VOICEVOX:春日部つむぎ／VOICEVOX:麒ヶ島宗麟／VOICEVOX:No.7／VOICEVOX:剣崎雌雄　キャラクター画像：AI生成（本作オリジナル）　魔物の声：端末の読み上げ</p>
+    <button class="cbtn sec" id="btnZukanStart" style="width:100%;height:40px;margin-top:6px">🃏 魔物カードずかんを見る</button>
+    <p class="credit">ボイス：VOICEVOX:春日部つむぎ／VOICEVOX:麒ヶ島宗麟／VOICEVOX:No.7／VOICEVOX:剣崎雌雄／VOICEVOX:ぞん子（実況）　キャラクター画像：AI生成（本作オリジナル）　魔物の声：端末の読み上げ</p>
     <div class="cbtns">
       <button class="cbtn" id="btnStart">対局開始（音声ON）</button>
       <button class="cbtn sec" id="btnStartMute">音なしで開始</button>
@@ -59,8 +60,8 @@
     <div class="bubble" id="bubble2" style="left:14px;top:172px"></div>
     <div class="panel" id="panel3" style="left:14px;top:222px"></div>
     <div class="bubble" id="bubble3" style="left:14px;top:380px"></div>
-    <div class="panel" id="panel1" style="right:14px;top:222px"></div>
-    <div class="bubble" id="bubble1" style="right:14px;top:380px"></div>
+    <div class="panel" id="panel1" style="right:14px;top:252px"></div>
+    <div class="bubble" id="bubble1" style="right:14px;top:410px"></div>
     <div class="panel me" id="panel0" style="left:14px;bottom:12px"></div>
     <div class="bubble" id="bubble0" style="left:14px;bottom:184px"></div>
 
@@ -75,7 +76,9 @@
         <button class="ibtn" id="btnRules">ルール</button>
         <button class="ibtn" id="btnNew">最初から</button>
         <button class="ibtn" id="btnPause">一時停止</button>
+        <button class="ibtn" id="btnZukan">ずかん</button>
       </div>
+      <div class="jk" id="jk"><span>🎙</span><span id="jkText">実況席、準備OK！</span></div>
       <button class="ibtn" id="btnShowResult" style="display:none;width:100%;margin-top:8px;flex:none">結果をもう一度見る</button>
     </div>
 
@@ -84,6 +87,7 @@
     <div id="tutor"><div class="pi">🐣</div><div class="tx"><span class="tg" id="tutorTarget"></span><span id="tutorText"></span></div></div>
     <div id="hand"></div>
     <div id="flash"></div>
+    <div id="yakuflash"></div>
   </div>
 </div>
 
@@ -144,6 +148,14 @@
 </div>
 
 <canvas id="fx-canvas"></canvas>
+<div id="flyer"></div>
+<div class="modal" id="zukan">
+  <div class="card">
+    <h2>🃏 魔物カードずかん</h2>
+    <div id="zukanBody"></div>
+    <div class="cbtns"><button class="cbtn" id="btnZukanClose">とじる</button></div>
+  </div>
+</div>
 <div id="mcut" class="hide">
   <div id="mcut-speed"></div>
   <div id="mcut-flash"></div>
@@ -160,6 +172,7 @@
 <script>/*__GAME__*/</script>
 <script>/*__AI__*/</script>
 <script>/*__MODES__*/</script>
+<script>/*__EXTRAS__*/</script>
 <script>/*__UI__*/</script>
 <script type="module">
   // 共通部品（正本 titans-ui Controls からコピーした fc-ios-controller）を参照
