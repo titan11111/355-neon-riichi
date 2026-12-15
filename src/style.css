@@ -16,12 +16,7 @@ button { font-family: inherit; touch-action: manipulation; }
     radial-gradient(ellipse at 85% 15%, rgba(34,211,238,.25), transparent 45%),
     radial-gradient(ellipse at 50% 110%, rgba(244,114,182,.18), transparent 55%),
     linear-gradient(180deg, #0a0820 0%, #070a1c 60%, #04050d 100%); }
-#bg .city { position: absolute; left: 0; right: 0; bottom: 0; height: 60%; opacity: .55; filter: blur(2px);
-  background:
-    repeating-linear-gradient(90deg, transparent 0 38px, rgba(34,211,238,.10) 38px 40px, transparent 40px 90px),
-    repeating-linear-gradient(0deg, transparent 0 14px, rgba(168,85,247,.10) 14px 16px),
-    linear-gradient(0deg, rgba(10,8,32,.95), transparent); }
-#rain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; pointer-events: none; }
+#skyline { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .85; filter: blur(1.2px) saturate(1.1); pointer-events: none; }
 
 #viewport { position: fixed; inset: 0; z-index: 1; }
 #stage { position: absolute; height: 700px; transform-origin: 0 0; }
